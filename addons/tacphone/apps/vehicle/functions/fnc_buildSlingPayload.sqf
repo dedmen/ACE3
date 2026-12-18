@@ -1,8 +1,10 @@
 #include "..\script_component.hpp"
 /*
  * Author: Dedmen
- * Builds the top-down sling scope payload for a helicopter: its heading plus
- * the sling candidates below it (fnc_scanSlingTargets), nearest first, capped
+ * Builds the top-down sling scope payload for a helicopter: its heading,
+ * the pilot hook's horizontal reach (SLING_ATTACH_2D, the web draws its
+ * grab circle from it) plus the sling candidates below it
+ * (fnc_scanSlingTargets), nearest first, capped
  * at SLING_MAX_TARGETS, each with its world-frame relative position, body-frame
  * footprint (local X/Y extents) and own heading, and clearance. The scope
  * rotates the footprint to the target's heading, so the drawn box matches the
@@ -112,6 +114,7 @@ private _targets = [];
 
 createHashMapFromArray [
     ["heading", getDir _vehicle],
+    ["hookReachM", SLING_ATTACH_2D],
     ["targets", _targets],
     ["t", CBA_missionTime]
 ]

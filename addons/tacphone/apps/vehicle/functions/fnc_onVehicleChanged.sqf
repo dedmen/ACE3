@@ -35,10 +35,7 @@ _update set ["c", "Vehicle.Changed"];
 // left; on a GetInMan the argument is the vehicle entered, i.e. vehicle player.
 if (vehicle player isNotEqualTo _vehicle) exitWith {
     // A drop in flight cannot survive the dismount
-    if (!isNil QGVAR(airdropActive)) then {
-        ["cancelled", GVAR(airdropActive), 0, "vehicle changed"] call FUNC(pushAirdrop);
-        GVAR(airdropActive) = nil;
-    };
+    "vehicle changed" call FUNC(cancelAirdrop);
 
     GVAR(crewSignature) = nil;
     GVAR(wheelsBrake) = false;
@@ -57,10 +54,13 @@ GVAR(crewSignature) = nil;
 GVAR(wheelsBrake) = false;
 
 // A drop in flight cannot survive the vehicle change
-if (!isNil QGVAR(airdropActive)) then {
-    ["cancelled", GVAR(airdropActive), 0, "vehicle changed"] call FUNC(pushAirdrop);
-    GVAR(airdropActive) = nil;
-};
+"vehicle changed" call FUNC(cancelAirdrop);
+
+// The cargo snapshot only runs on interest activation and inventory
+// changes, so a fresh vehicle needs a push here: a player holding the
+// cargo interest would otherwise keep the previous vehicle's list until
+// the new inventory changes.
+[] call FUNC(pushCargo);
 
 _update set ["inVehicle", true];
 _update set ["isDriver", driver _vehicle isEqualTo player];

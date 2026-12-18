@@ -44,8 +44,9 @@ if (!isNil QGVAR(airdropActive)) exitWith { [false, "airdrop in progress"] };
 // The drop gates (SQF acos returns degrees), re-checked server-side: level
 // flight and altitude. There is deliberately no speed/reverse gate - a
 // helicopter flying or falling backwards can still drop cargo. The progress
-// bar's condition block below carries the same expressions, so a drop started
-// here can only fail that bar for the same reason.
+// bar's condition block below carries the same expressions (plus a
+// cancelled-drop check), so a drop started here can only fail that bar for
+// the same reason or because it was cancelled.
 if ((acos ((vectorUp _vehicle) select 2)) > 30) exitWith { [false, "unlevel flight"] };
 if (((getPos _vehicle) select 2) < 25) exitWith { [false, "not high enough"] };
 
@@ -89,6 +90,13 @@ private _onFail = {
     private _vehicle = _args select 1;
     private _itemId = _args select 2;
 
+    // Already cancelled (vehicle change, respawn): cancelAirdrop pushed the
+    // cancelled update and cleared the state - never push a second update and
+    // never clear the state of a newer drop. isNil first: a comparison against
+    // the cleared (nil) state does not yield a boolean, so the plain
+    // isNotEqualTo guard would never fire here.
+    if (isNil QGVAR(airdropActive) || {GVAR(airdropActive) isNotEqualTo _itemId}) exitWith {};
+
     GVAR(airdropActive) = nil;
     // errorCode 3 is the bar's per-frame gate failing; report which gate, in the
     // same order and expressions as the condition block (the fall-through is
@@ -111,7 +119,17 @@ private _onFail = {
     _onFail,
     format [localize "STR_ACE_Tacphone_Vehicle_AirdropProgress", _itemName, getText (configOf _vehicle >> "displayName")],
     {
-        (_this select 0) params ["", "_vehicle"];
+        (_this select 0) params ["", "_vehicle", "_itemId"];
+
+        // A cancelled drop (vehicle change, respawn) clears GVAR(airdropActive)
+        // or replaces it with a newer drop's id: fail the bar (errorCode 3) so
+        // it stops and its display closes by itself. isNil first: a comparison
+        // against the cleared (nil) state does not yield a boolean, so the
+        // plain isNotEqualTo guard would never fire and the bar would run on
+        // to a "dropped" push the cancel already ruled out.
+        if (isNil QGVAR(airdropActive) || {GVAR(airdropActive) isNotEqualTo _itemId}) exitWith {
+            false
+        }; // the drop was cancelled or superseded
 
         if ((acos ((vectorUp _vehicle) select 2)) > 30) exitWith {false}; // check flight level
         if (((getPos _vehicle) select 2) < 25) exitWith {false}; // check height

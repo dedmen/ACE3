@@ -16,12 +16,10 @@
  * Public: No
  */
 
-params ["_request"];
+params ["_request", "_clientId"];
 
 // _request is { "a": "AppName", "c": "CommandName", ... }
 // AppName was already resolved, that's why we're here now
-
-private _command = _request get "c";
 
 if (isNil QGVAR(browserRequestHandlers)) then {
     private _handlers = createHashMapFromArray [
@@ -81,7 +79,13 @@ if (isNil QGVAR(browserRequestHandlers)) then {
                 GVAR(doLastState) = createHashMap;
             };
 
-            // f. Rate limit: max 5 executed commands per second per action (sliding 1 s window)
+            // f. Rate limit: max 5 executed commands per second per action (sliding 1 s window).
+            // This handler is the authority for the Do gate; the three literals
+            // below (5, 1 s, 200 ms) must stay in sync with COMMANDS_PER_SECOND,
+            // WINDOW_MS and REPEAT_SUPPRESS_MS in
+            // websource/ACE_TacPhone_Vehicle/src/controlGating.ts — if one side
+            // retunes without the other, the phone blocks valid taps or the
+            // game rejects commands the web already counted.
             private _now = CBA_missionTime;
             private _window = GVAR(doRate) getOrDefault [_action, []];
             _window = _window select { _now - _x <= 1 };
@@ -237,6 +241,19 @@ if (isNil QGVAR(browserRequestHandlers)) then {
             };
 
             [_request getOrDefault ["class", ""]] call FUNC(debugAddCargo)
+        }],
+        ["Debug.HoverLock", {
+            // Debug-only hover lock for the live suite: pins the player's
+            // vehicle in place (position, zero velocity, level attitude) so
+            // the airdrop and sling legs do not race free fall. The player
+            // must be the driver to lock (same gate as ApplyFlight); an
+            // unlock never needs one - the legs unlock after dismounts.
+            params ["_request"];
+            if (!(missionNamespace getVariable ["ace_tacphone_allowDebug", false])) exitWith {
+                createHashMapFromArray [["ok", false], ["error", "debug mode is disabled"]];
+            };
+
+            _request call FUNC(debugHoverLock)
         }]
 #endif
     ];
@@ -244,12 +261,4 @@ if (isNil QGVAR(browserRequestHandlers)) then {
     GVAR(browserRequestHandlers) = compileFinal _handlers;
 };
 
-// `get` returns an empty array for missing keys, so check the key itself.
-if (!(_command in GVAR(browserRequestHandlers))) exitWith {
-    diag_log format ["[TacPhone] Unknown Vehicle command: %1", _command];
-    createHashMapFromArray [["ok", false], ["error", format ["unknown command: %1", _command]]];
-};
-
-private _handler = (GVAR(browserRequestHandlers)) get _command;
-
-[_request] call _handler;
+[GVAR(browserRequestHandlers), _request, _clientId] call ace_tacphone_fnc_dispatchBrowserRequest;

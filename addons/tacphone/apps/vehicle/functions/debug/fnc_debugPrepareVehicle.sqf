@@ -1,8 +1,8 @@
 #include "..\..\script_component.hpp"
 /*
  * Author: Dedmen
- * Debug helper for the live vehicle test suite: parks a test helicopter at an
- * empty position near the player and seats the player plus an AI copilot, so
+ * Debug helper for the live vehicle test suite: parks a test helicopter on a
+ * landing strip and seats the player plus an AI copilot, so
  * every seat (driver, copilot, on foot) can be exercised automatically.
  * Repeated calls clean up the previous test helicopter and copilot first.
  *
@@ -100,45 +100,106 @@ if (!isNil QGVAR(debugTestVehicle)) then {
     GVAR(debugTestVehicle) = objNull;
 };
 
-// Build the scene at the player: the vehicle is placed at the player's
-// ground position, never the player at the vehicle. Teleporting the player
-// can drop it mid-fall or mid-boarding (ACE medical and the seat state then
-// go unstable, and a reverted boarding fires no GetOut event); moving the
-// vehicle is deterministic. A player left in the air by a previous scene is
-// clamped to the terrain (the air scenarios park their vehicle on the
-// ground before finishing).
-// Build the scene at a free pad around the player: findEmptyPosition
-// verifies a clear area for the vehicle's collision model (the mission
-// spawn is an airfield apron with parked vehicles a few metres from the
-// player; a spawn there takes collision damage that can leave the engine
-// part unable to start). The vehicle is placed on that pad, never the
-// player at the vehicle (teleporting the player can drop it mid-fall or
-// mid-boarding, ACE medical and the seat state then go unstable); the
-// player walks to the pad - a walk is the player's own movement.
-private _origin = getPosASL player;
-private _pad = _origin findEmptyPosition [15, 100, _class];
+// Build the scene on a landing strip, never on whatever ground happens to be
+// near the player. findEmptyPosition around a hillside returns a sloped pad,
+// the helicopter spawns intersecting it, takes collision damage and is
+// destroyed before any scenario can use it - which also poisons every later
+// suite that reuses the prepared vehicle. CfgWorlds names the strips
+// (ilsPosition for the ILS-equipped field, Names for the rest) and a runway is
+// flat by construction.
+//
+// The player is teleported to the strip too: ground onto ground onto firm
+// terrain. That is not what the old "never move the player" rule guarded
+// against, which was a teleport mid-fall or mid-boarding.
+private _cfgWorld = configFile >> "CfgWorlds" >> worldName;
+private _ilsPos = getArray (_cfgWorld >> "ilsPosition");
+private _stripPos = [];
+
+if ((count _ilsPos) >= 2) then {
+    _stripPos = [_ilsPos select 0, _ilsPos select 1, getTerrainHeightASL _ilsPos];
+};
+
+// No ILS field on this world: fall back to the nearest named airfield.
+if (_stripPos isEqualTo []) then {
+    private _names = _cfgWorld >> "Names";
+    private _playerPos = getPosASL player;
+    private _best = [];
+    private _bestDist = 1e9;
+
+    for [{ private _i = 0 }, { _i < count _names }, { _i = _i + 1 }] do {
+        private _cls = _names select _i;
+
+        if (isClass _cls) then {
+            private _label = toLower (getText (_cls >> "name"));
+            private _pos = getArray (_cls >> "position");
+            private _isStrip =
+                _label find "airport" != -1
+                || {_label find "airstrip" != -1}
+                || {_label find "airfield" != -1}
+                || {_label find "airbase" != -1}
+                || {_label find "air base" != -1}
+                || {_label find "air station" != -1};
+
+            if (_isStrip && {(count _pos) >= 2}) then {
+                private _candidate = [_pos select 0, _pos select 1, getTerrainHeightASL _pos];
+                private _dist = _candidate distance2D _playerPos;
+
+                if (_dist < _bestDist) then {
+                    _bestDist = _dist;
+                    _best = _candidate;
+                };
+            };
+        };
+    };
+
+    _stripPos = _best;
+};
+
+// Last resort, so a world with no strip at all still runs: the old behaviour.
+if (_stripPos isEqualTo []) then {
+    private _origin = getPosASL player;
+    _stripPos = _origin findEmptyPosition [15, 100, _class];
+
+    if (typeName _stripPos != "ARRAY" || {count _stripPos < 3}) then {
+        _stripPos = _origin findEmptyPosition [20, 500, _class];
+    };
+};
+
+if (typeName _stripPos != "ARRAY" || {count _stripPos < 3}) exitWith {
+    createHashMapFromArray [["ok", false], ["error", "no landing strip or empty position for the helicopter"]];
+};
+
+// A strip carries parked aircraft: nudge to a clear spot that is still on it.
+private _pad = _stripPos findEmptyPosition [10, 150, _class];
+
 if (typeName _pad != "ARRAY" || {count _pad < 3}) then {
-    _pad = _origin findEmptyPosition [20, 500, _class];
+    _pad = _stripPos;
 };
-if (typeName _pad != "ARRAY" || {count _pad < 3}) exitWith {
-    createHashMapFromArray [["ok", false], ["error", "no empty position for the helicopter near the player"]];
-};
-private _heli = createVehicle [_class, _pad, [], 0, "NONE"];
-_heli setDir (_pad getDir _origin);
+
+// findEmptyPosition does not return a usable altitude (it zeroes z), so take
+// the surface height from the terrain: spawning at the returned z would bury
+// the helicopter under the runway.
+private _pad2D = _pad select [0, 2];
+private _padAsl = [_pad2D select 0, _pad2D select 1, getTerrainHeightASL _pad2D];
+
+private _heli = createVehicle [_class, _padAsl, [], 0, "NONE"];
+// A hair of clearance so the skids do not start inside the surface.
+_heli setPosASL (_padAsl vectorAdd [0, 0, 0.3]);
 // Settle the spawn: a moveIn* issued in the same frame as a createVehicle
 // is silently ignored (the copilot seating below relies on the same).
 sleep 0.5;
 
-// Walk (not teleport) to the boarding spot; GetInDriver needs the player
-// a couple of metres from the seat.
-player move (_heli getPos [2.5, 90]);
-private _walkWait = 60;
-waitUntil {
-    (player distance2D _heli < 4) || {
-        _walkWait = _walkWait - 0.5;
-        _walkWait <= 0
-    };
-};
+// Put the player on the ground beside the helicopter; GetInDriver needs them a
+// couple of metres from the seat. Teleport, not walk: the strip can be several
+// kilometres away and a walk would time out. getPos' Z is surface-relative, so
+// the height comes from the terrain; a hair above it keeps the player from
+// sinking into the runway.
+private _standAt = _heli getPos [2.5, 90];
+player setPosASL [
+    _standAt select 0,
+    _standAt select 1,
+    (getTerrainHeightASL _standAt) + 0.2
+];
 
 private _copilot = objNull;
 if (_aiClass != "") then {

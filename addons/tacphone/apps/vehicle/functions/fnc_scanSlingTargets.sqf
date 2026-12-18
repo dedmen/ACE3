@@ -16,7 +16,8 @@
  * the same reference the scope's clearance readout uses,
  * fnc_buildSlingPayload), with a SLING_ATTACH_ABOVE tolerance above it (a
  * vehicle parked under a grounded helicopter). The reach changes with the
- * flight, so it is re-checked every tick; only the game verdict is cached.
+ * flight, so it is re-checked every tick; a cached game verdict is re-probed
+ * once it says no.
  *
  * Arguments:
  * 0: Helicopter <OBJECT>
@@ -103,6 +104,12 @@ private _ranked = [];
     private _canLoad = false;
     if (_key in _cache) then {
         _canLoad = _cache get _key;
+
+        // Re-probe a cached "no": lightened cargo can become hookable
+        if !(_canLoad) then {
+            _canLoad = _heli canSlingLoad _obj;
+            _cache set [_key, _canLoad];
+        };
     } else {
         _canLoad = _heli canSlingLoad _obj;
         _cache set [_key, _canLoad];

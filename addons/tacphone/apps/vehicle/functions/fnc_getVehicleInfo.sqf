@@ -18,7 +18,8 @@
  * Public: No
  */
 
-if (isNull player) exitWith {
+private _current = [] call FUNC(currentVehicle);
+if (isNull (_current param [0])) exitWith {
     createHashMapFromArray [
         ["inVehicle", false],
         ["isDriver", false],
@@ -27,19 +28,11 @@ if (isNull player) exitWith {
     ];
 };
 
-private _vehicle = vehicle player;
-if (_vehicle isEqualTo player) exitWith {
-    createHashMapFromArray [
-        ["inVehicle", false],
-        ["isDriver", false],
-        ["vehicle", ""],
-        ["crew", []]
-    ];
-};
+private _vehicle = _current param [0];
 
 private _result = createHashMap;
 _result set ["inVehicle", true];
-_result set ["isDriver", driver _vehicle isEqualTo player];
+_result set ["isDriver", _current param [1]];
 _result set ["vehicle", netId _vehicle];
 _result set ["capabilities", [_vehicle] call FUNC(getCapabilities)];
 _result set ["crew", [_vehicle] call FUNC(buildCrew)];

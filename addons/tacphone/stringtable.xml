@@ -11089,6 +11089,132 @@
                 <Bulgarian ai-translated="true">Показване на стълба на терена</Bulgarian>
                 <Hungarian ai-translated="true">Mutasd a létrát</Hungarian>
             </Key>
+            <Key ID="STR_ACE_Tacphone_Vehicle_Options_HudStyle_Label">
+                <English>Attitude style</English>
+                <Czech ai-translated="true">Styl náklonu</Czech>
+                <French ai-translated="true">Style d'attitude</French>
+                <Spanish ai-translated="true">Estilo de actitud</Spanish>
+                <Italian ai-translated="true">Stile dell'assetto</Italian>
+                <Polish ai-translated="true">Styl postawy</Polish>
+                <Portuguese ai-translated="true">Estilo de atitude</Portuguese>
+                <Russian ai-translated="true">Стиль индикатора углов</Russian>
+                <German ai-translated="true">Attitude-Stil</German>
+                <Korean ai-translated="true">자세 표시 스타일</Korean>
+                <Japanese ai-translated="true">姿勢表示スタイル</Japanese>
+                <Chinese ai-translated="true">姿态样式</Chinese>
+                <Chinesesimp ai-translated="true">姿态样式</Chinesesimp>
+                <Turkish ai-translated="true">Eğim stili</Turkish>
+                <Slovak ai-translated="true">Štýl náklonu</Slovak>
+                <Ukrainian ai-translated="true">Стиль індикатора кутів</Ukrainian>
+                <Latin ai-translated="true">Stylus indicationis</Latin>
+                <Bulgarian ai-translated="true">Стил на наклона</Bulgarian>
+                <Hungarian ai-translated="true">Dőlésszög-stílus</Hungarian>
+            </Key>
+            <Key ID="STR_ACE_Tacphone_Vehicle_Options_HudStyle_Classic">
+                <English>Classic (roll scale)</English>
+                <Czech ai-translated="true">Klasický (stupnice náklonu)</Czech>
+                <French ai-translated="true">Classique (échelle de roulis)</French>
+                <Spanish ai-translated="true">Clásico (escala de alabeo)</Spanish>
+                <Italian ai-translated="true">Classico (scala di rollio)</Italian>
+                <Polish ai-translated="true">Klasyczny (skala przechyłu)</Polish>
+                <Portuguese ai-translated="true">Clássico (escala de rolagem)</Portuguese>
+                <Russian ai-translated="true">Классика (шкала крена)</Russian>
+                <German ai-translated="true">Klassisch (Neigeskala)</German>
+                <Korean ai-translated="true">고전 (롤 눈금)</Korean>
+                <Japanese ai-translated="true">クラシック（ロールスケール）</Japanese>
+                <Chinese ai-translated="true">传统（横滚刻度）</Chinese>
+                <Chinesesimp ai-translated="true">传统（横滚刻度）</Chinesesimp>
+                <Turkish ai-translated="true">Klasik (yuvarlanma ölçeği)</Turkish>
+                <Slovak ai-translated="true">Klasický (stupnica náklonu)</Slovak>
+                <Ukrainian ai-translated="true">Класика (шкала крену)</Ukrainian>
+                <Latin ai-translated="true">Classicus (scala rotationis)</Latin>
+                <Bulgarian ai-translated="true">Класически (скала на крена)</Bulgarian>
+                <Hungarian ai-translated="true">Klasszikus (dőlési skála)</Hungarian>
+            </Key>
+            <Key ID="STR_ACE_Tacphone_Vehicle_Options_HudStyle_Rotorcraft">
+                <English>Rotorcraft (horizon line)</English>
+                <Czech ai-translated="true">Vrtulník (čára horizontu)</Czech>
+                <French ai-translated="true">Hélicoptère (ligne d'horizon)</French>
+                <Spanish ai-translated="true">Rotor (línea del horizonte)</Spanish>
+                <Italian ai-translated="true">Elicottero (linea dell'orizzonte)</Italian>
+                <Polish ai-translated="true">Śmigłowiec (linia horyzontu)</Polish>
+                <Portuguese ai-translated="true">Rotor (linha do horizonte)</Portuguese>
+                <Russian ai-translated="true">Вертолёт (линия горизонта)</Russian>
+                <German ai-translated="true">Hubschrauber (Horizontlinie)</German>
+                <Korean ai-translated="true">회전익기 (수평선)</Korean>
+                <Japanese ai-translated="true">回転翼機（地平線）</Japanese>
+                <Chinese ai-translated="true">旋翼机（地平线）</Chinese>
+                <Chinesesimp ai-translated="true">旋翼机（地平线）</Chinesesimp>
+                <Turkish ai-translated="true">Rotorlu uçak (ufuk çizgisi)</Turkish>
+                <Slovak ai-translated="true">Vrtuľník (čara horizontu)</Slovak>
+                <Ukrainian ai-translated="true">Гелікоптер (лінія горизонту)</Ukrainian>
+                <Latin ai-translated="true">Rotoracra (linea horizontis)</Latin>
+                <Bulgarian ai-translated="true">Хеликоптер (линия на хоризонта)</Bulgarian>
+                <Hungarian ai-translated="true">Rotoros (horizontvonal)</Hungarian>
+            </Key>
+            <Key ID="STR_ACE_Tacphone_Vehicle_Options_HudStyle_Digits">
+                <English>Digit blocks</English>
+                <Czech ai-translated="true">Číselné bloky</Czech>
+                <French ai-translated="true">Blocs de chiffres</French>
+                <Spanish ai-translated="true">Bloques de dígitos</Spanish>
+                <Italian ai-translated="true">Blocchi di cifre</Italian>
+                <Polish ai-translated="true">Bloki cyfr</Polish>
+                <Portuguese ai-translated="true">Blocos de dígitos</Portuguese>
+                <Russian ai-translated="true">Цифровые блоки</Russian>
+                <German ai-translated="true">Ziffernblöcke</German>
+                <Korean ai-translated="true">숫자 블록</Korean>
+                <Japanese ai-translated="true">数字ブロック</Japanese>
+                <Chinese ai-translated="true">数字块</Chinese>
+                <Chinesesimp ai-translated="true">数字块</Chinesesimp>
+                <Turkish ai-translated="true">Rakam blokları</Turkish>
+                <Slovak ai-translated="true">Číselné bloky</Slovak>
+                <Ukrainian ai-translated="true">Цифрові блоки</Ukrainian>
+                <Latin ai-translated="true">Compages numerorum</Latin>
+                <Bulgarian ai-translated="true">Цифрови блокове</Bulgarian>
+                <Hungarian ai-translated="true">Számjegy-blokkok</Hungarian>
+            </Key>
+            <Key ID="STR_ACE_Tacphone_Vehicle_Options_RollVector_Label">
+                <English>Roll vector cue</English>
+                <Czech ai-translated="true">Příznak vektoru náklonu</Czech>
+                <French ai-translated="true">Indicateur de vecteur de roulis</French>
+                <Spanish ai-translated="true">Indicador de vector de alabeo</Spanish>
+                <Italian ai-translated="true">Indicatore del vettore di rollio</Italian>
+                <Polish ai-translated="true">Wskaźnik wektora przechyłu</Polish>
+                <Portuguese ai-translated="true">Indicador de vetor de rolagem</Portuguese>
+                <Russian ai-translated="true">Индикатор вектора крена</Russian>
+                <German ai-translated="true">Neigevektor-Anzeige</German>
+                <Korean ai-translated="true">롤 벡터 표시</Korean>
+                <Japanese ai-translated="true">ロールベクター表示</Japanese>
+                <Chinese ai-translated="true">横滚矢量提示</Chinese>
+                <Chinesesimp ai-translated="true">横滚矢量提示</Chinesesimp>
+                <Turkish ai-translated="true">Yuvarlanma vektörü işareti</Turkish>
+                <Slovak ai-translated="true">Príznak vektora náklonu</Slovak>
+                <Ukrainian ai-translated="true">Індикатор вектора крену</Ukrainian>
+                <Latin ai-translated="true">Indicium vectoris rotationis</Latin>
+                <Bulgarian ai-translated="true">Индикатор на вектора на крена</Bulgarian>
+                <Hungarian ai-translated="true">Dőlésvektor-jelzés</Hungarian>
+            </Key>
+            <Key ID="STR_ACE_Tacphone_Vehicle_Options_SkyFade_Label">
+                <English>Sky fade</English>
+                <Czech ai-translated="true">Ztlumení oblohy</Czech>
+                <French ai-translated="true">Atténuation du ciel</French>
+                <Spanish ai-translated="true">Desvanecido del cielo</Spanish>
+                <Italian ai-translated="true">Dissolvenza del cielo</Italian>
+                <Polish ai-translated="true">Zanikanie nieba</Polish>
+                <Portuguese ai-translated="true">Desvanecimento do céu</Portuguese>
+                <Russian ai-translated="true">Затухание неба</Russian>
+                <German ai-translated="true">Himmelsausblendung</German>
+                <Korean ai-translated="true">하늘 페이드</Korean>
+                <Japanese ai-translated="true">空フェード</Japanese>
+                <Chinese ai-translated="true">天空淡出</Chinese>
+                <Chinesesimp ai-translated="true">天空淡出</Chinesesimp>
+                <Turkish ai-translated="true">Gökyüzü solması</Turkish>
+                <Slovak ai-translated="true">Stlmenie oblohy</Slovak>
+                <Ukrainian ai-translated="true">Затухання неба</Ukrainian>
+                <Latin ai-translated="true">Obscuratio caeli</Latin>
+                <Bulgarian ai-translated="true">Затихване на небето</Bulgarian>
+                <Hungarian ai-translated="true">Az ég halványulása</Hungarian>
+            </Key>
             <Key ID="STR_ACE_Tacphone_Vehicle_Options_ShowRawValues_Label">
                 <English>Show raw values</English>
                 <Czech ai-translated="true">Zobrazit nezpracované hodnoty</Czech>

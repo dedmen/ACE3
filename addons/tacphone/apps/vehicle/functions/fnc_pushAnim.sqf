@@ -19,13 +19,10 @@
 
 params ["_args", "_handle"];
 
-// Cheap early-out before any data assembly, nobody is interested
-if (([INTEREST_ANIM] call EFUNC(tacphone,getInterestClients)) isEqualTo []) exitWith {};
-if (isNull player) exitWith {};
-
-private _vehicle = vehicle player;
-if (isNull _vehicle) exitWith {};
-if (_vehicle isEqualTo player) exitWith {};
+ACE_TACPHONE_REQUIRE_INTEREST(INTEREST_ANIM);
+private _current = [] call FUNC(currentVehicle);
+if (isNull (_current param [0])) exitWith {};
+private _vehicle = _current param [0];
 
 // Crew changes only on board/dismount, and the anim payload no longer
 // carries it (O1): every occupant, driver and passengers alike, polls the
@@ -53,7 +50,7 @@ if (isNil QGVAR(nextCrewPoll) || {_now >= GVAR(nextCrewPoll)}) then {
 };
 
 // The anim payload itself is driver-only; passengers stop here.
-if (driver _vehicle isNotEqualTo player) exitWith {};
+if !(_current param [1]) exitWith {};
 
 private _update = [_vehicle] call FUNC(buildAnimPayload);
 _update set ["a", "ACE_TacPhone_Vehicle"];

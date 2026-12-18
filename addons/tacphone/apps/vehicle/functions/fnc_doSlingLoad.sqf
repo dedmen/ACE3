@@ -4,7 +4,8 @@
  * Attaches or releases the sling-load hook. Attach picks the first
  * (nearest) candidate the shared scan (fnc_scanSlingTargets) marks as
  * slingloadable, so the scope and the Hook agree on the pick; release
- * detaches any cargo.
+ * detaches any cargo. The attach record is per helicopter (keyed by the
+ * heli's netId), so two cargo helis keep independent loads and restores.
  *
  * Arguments:
  * 0: Vehicle <OBJECT> (the helicopter)
@@ -42,34 +43,46 @@ if (_state) then {
     if (isNull _cargo) exitWith { [false, "no cargo in range"] };
 
     // The rope attach flag must be up on both ends for setSlingLoad; remember
-    // the cargo's old state so a failed attach changes nothing and a release
-    // can restore it.
+    // both old states so a failed attach changes nothing and a release can
+    // restore them.
     private _wasRopeAttach = ropeAttachEnabled _cargo;
+    private _wasHeliRopeAttach = ropeAttachEnabled _vehicle;
     _vehicle enableRopeAttach true;
     _cargo enableRopeAttach true;
-    GVAR(slingCargo) = [_cargo, _wasRopeAttach];
+
+    // Keyed by heli netId: a second heli attaching its own load must not
+    // overwrite the first heli's release state.
+    if (isNil QGVAR(slingCargo)) then {
+        GVAR(slingCargo) = createHashMap;
+    };
+    GVAR(slingCargo) set [netId _vehicle, [_cargo, _wasRopeAttach, _wasHeliRopeAttach]];
 
     if (_vehicle setSlingLoad _cargo) exitWith {
         [true, netId _cargo]
     };
 
-    GVAR(slingCargo) = nil;
+    GVAR(slingCargo) deleteAt netId _vehicle;
     _cargo enableRopeAttach _wasRopeAttach;
+    _vehicle enableRopeAttach _wasHeliRopeAttach;
     [false, "sling load failed"]
 } else {
     _vehicle setSlingLoad objNull;
 
-    private _last = GVAR(slingCargo);
-    GVAR(slingCargo) = nil;
-    // isNil takes the variable NAME, not the value: _last holds the pair or
-    // nil, and only the nil case skips the rope-attach restore.
-    if (!isNil "_last") then {
-        // GVAR(slingCargo) is only ever written by this function, so a
-        // presence test is the full shape check.
-        _last params ["_lastCargo", "_lastWasRopeAttach"];
+    // A heli without an attach record (never attached here, or already
+    // released) has nothing to restore; getOrDefault's default doubles as
+    // the presence test and deleteAt only ever runs on a present key.
+    if (isNil QGVAR(slingCargo)) exitWith {
+        [true, ""]
+    };
+    private _key = netId _vehicle;
+    private _last = GVAR(slingCargo) getOrDefault [_key, []];
+    if (count _last > 0) then {
+        GVAR(slingCargo) deleteAt _key;
+        _last params ["_lastCargo", "_lastWasRopeAttach", "_lastHeliRopeAttach"];
         if (!isNull _lastCargo) then {
             _lastCargo enableRopeAttach _lastWasRopeAttach;
         };
+        _vehicle enableRopeAttach _lastHeliRopeAttach;
     };
 
     [true, ""];

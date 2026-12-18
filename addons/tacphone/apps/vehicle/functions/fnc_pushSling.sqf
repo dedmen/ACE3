@@ -20,14 +20,11 @@
 
 params ["_args", "_handle"];
 
-// Cheap early-out before any data assembly, nobody is interested
-if (([INTEREST_SLING] call EFUNC(tacphone,getInterestClients)) isEqualTo []) exitWith {};
-if (isNull player) exitWith {};
-
-private _vehicle = vehicle player;
-if (isNull _vehicle) exitWith {};
-if (_vehicle isEqualTo player) exitWith {};
-if (driver _vehicle isNotEqualTo player) exitWith {};
+ACE_TACPHONE_REQUIRE_INTEREST(INTEREST_SLING);
+private _current = [] call FUNC(currentVehicle);
+if (isNull (_current param [0])) exitWith {};
+if !(_current param [1]) exitWith {};
+private _vehicle = _current param [0];
 
 private _update = [_vehicle] call FUNC(buildSlingPayload);
 _update set ["a", "ACE_TacPhone_Vehicle"];

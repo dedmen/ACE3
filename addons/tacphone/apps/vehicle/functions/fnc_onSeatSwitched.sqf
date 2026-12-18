@@ -24,6 +24,9 @@ if (isNull player) exitWith {};
 if (isNull _vehicle) exitWith {};
 if (vehicle player isNotEqualTo _vehicle) exitWith {};
 
+// A drop in flight cannot survive giving up the driver's seat
+"seat changed" call FUNC(cancelAirdrop);
+
 private _update = createHashMap;
 _update set ["a", "ACE_TacPhone_Vehicle"];
 _update set ["c", "Vehicle.Changed"];

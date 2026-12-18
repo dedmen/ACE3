@@ -19,16 +19,13 @@
  * Public: No
  */
 
-// Cheap early-out before any data assembly, nobody is interested
-if (([INTEREST_CARGO] call EFUNC(tacphone,getInterestClients)) isEqualTo []) exitWith {};
-if (isNull player) exitWith {};
-
-private _vehicle = vehicle player;
-if (isNull _vehicle) exitWith {};
-if (_vehicle isEqualTo player) exitWith {}; // on foot
+ACE_TACPHONE_REQUIRE_INTEREST(INTEREST_CARGO);
+private _current = [] call FUNC(currentVehicle);
+if (isNull (_current param [0])) exitWith {};
 
 // The cargo list is driver-only, like the anim payload; passengers never see it
-if (driver _vehicle isNotEqualTo player) exitWith {};
+if !(_current param [1]) exitWith {};
+private _vehicle = _current param [0];
 
 // The vehicle must actually carry cargo; the web hides the section otherwise
 private _caps = [_vehicle] call FUNC(getCapabilities);

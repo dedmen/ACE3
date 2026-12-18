@@ -3,9 +3,12 @@ PREP(buildCargo);
 PREP(buildCrew);
 PREP(buildSlingPayload);
 PREP(buildStatePayload);
+PREP(cancelAirdrop);
+PREP(currentVehicle);
 // Debug-only commands. Never compiled into release builds.
 #ifdef __A3_DEBUG__
 PREP_SUBDIR(debug,debugAddCargo);
+PREP_SUBDIR(debug,debugHoverLock);
 PREP(debugVehicleInfo);
 PREP_SUBDIR(debug,debugPrepareVehicle);
 PREP_SUBDIR(debug,debugSlingScene);
