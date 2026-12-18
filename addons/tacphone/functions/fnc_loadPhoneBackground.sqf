@@ -34,7 +34,9 @@ _appSection ctrlAddEventHandler ["JSDialog", {
         diag_log ["Failed to parse JSON message", _message];
     };
 
+    #ifdef __A3_DEBUG__
     diag_log ["JSDialog from ingame", _request];
+    #endif
 
     // { k: "keystring", d: {...} }
     private _data = _request get "d";
@@ -53,11 +55,13 @@ _appSection ctrlAddEventHandler ["JSDialog", {
     }, [_request, _control]] call FUNC(dispatchRequest);
 }];
 
+#ifdef __A3_DEBUG__
 //#TODO development, remove this
 _appSection spawn {
     sleep 0.5; // Wait till its loaded
     _this ctrlWebBrowserAction ["OpenDevConsole"];
 };
+#endif
 
 _appSection ctrlSetFade 0.99;
 _appSection ctrlCommit 0;

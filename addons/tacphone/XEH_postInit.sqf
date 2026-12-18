@@ -141,7 +141,37 @@ if ((_webhostResult#0) isEqualTo "OK") then {
 // a savegame load, and an armed relay must not stay online silently.
 addMissionEventHandler ["Ended", {
     ["RemoteAccess.Stop", createHashMap] call FUNC(remoteAccess);
+
+    // Stop the LAN webhost (started in the __A3_DEBUG__ block above) so the
+    // process does not keep the port bound after the mission ends.
+    #ifdef __A3_DEBUG__
+    "arma_webhost" callExtension ["StopServer", []];
+    #endif
 }];
 
-// The TacPhone must always be open, for external WebBrowser to be able to request data from it, that's why we add it in a invisible layer
-call FUNC(loadPhoneBackground);
+// The TacPhone must always be open, for external WebBrowser to be able to request data from it, that's why we add it in a invisible layer.
+// Servers have no UI: the browser control cannot be created there.
+if (hasInterface) then {
+    call FUNC(loadPhoneBackground);
+
+    // The status strip clock shows the mission's own time, so the game has to
+    // tell the page about it: push whenever the in-game minute changes (time
+    // acceleration makes that pass faster or slower than real minutes). The
+    // push drops quietly while the phone is closed; the page fetches the
+    // current value itself on every connection (main/GetDate).
+    GVAR(lastClockMinute) = -1;
+    [{
+        private _date = date;
+        private _minutes = (_date select 3) * 60 + (_date select 4);
+
+        if (_minutes != GVAR(lastClockMinute)) then {
+            GVAR(lastClockMinute) = _minutes;
+
+            [createHashMapFromArray [
+                ["a", "main"],
+                ["c", "Host.Date"],
+                ["date", _date]
+            ], true] call FUNC(sendCommandToPhone);
+        };
+    }, 5, []] call CBA_fnc_addPerFrameHandler;
+};

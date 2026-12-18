@@ -3,8 +3,10 @@
  * Author: Dedmen
  * Handles RemoteAccess.* requests coming from the in-game web UI.
  *
- * Only the in-game browser ("local") may call this. Remote relay clients must
- * never be able to mint pairing codes, create share links or kick other peers.
+ * Only the in-game browser ("local") may call this: hub control (minting codes,
+ * share links, kicks) is a local-only opt-in like the RemoteAccess prefix check
+ * in the request processor. Paired remote peers are fully trusted for app
+ * commands.
  *
  * SQF is only a transport pipe for the native relay: it opens/closes the
  * WebSocket, forwards opaque strings and stores the opaque auth identity. All
@@ -87,10 +89,14 @@ private _parseHost = {
     ]
 };
 
+// A webRequest handle is a promise that resolves once the websocket is
+// established, so isNull/scriptDone are true for a healthy connection and say
+// nothing about liveness. Only the "gone" sentinel distinguishes "no handle"
+// from "a handle", so never test a relay handle with isNull.
 private _closeRelay = {
     private _handle = localNamespace getVariable [QGVAR(relayHandle), "gone"];
 
-    if (_handle isNotEqualTo "gone") then {
+    if !(_handle isEqualType "") then {
         webRequest createHashMapFromArray [
             ["type", "close"],
             ["connection", _handle]
@@ -174,14 +180,12 @@ switch (_subcommand) do {
 
     case "Forward": {
         private _data = _request getOrDefault ["data", ""];
-        private _handle = localNamespace getVariable [QGVAR(relayHandle), "gone"]; // Cannot use isNull on a handle, so we do this
+        private _handle = localNamespace getVariable [QGVAR(relayHandle), "gone"];
 
-        private _result = if (
-            !(GVAR(relayArmed))
-            || _handle isEqualTo "gone"
-        ) then {
-            // A savegame load nulls the handle without firing onWebsocketLost.
-            // Tell the hub so it can clear peers and reconnect.
+        private _result = if (_handle isEqualType "") then {
+            // onWebsocketLost parks the sentinel here. A savegame load nulls the
+            // handle without firing it; that dead handle surfaces as a failed
+            // frame and the hub recovers on its own reconnect timeout.
             if (GVAR(relayArmed)) then {
                 GVAR(relayArmed) = false;
                 GVAR(relayGeneration) = GVAR(relayGeneration) + 1;
@@ -231,7 +235,8 @@ switch (_subcommand) do {
         private _response = "ace" callExtension ["clipboard:append", [_text + endl]];
         "ace" callExtension ["clipboard:complete", []];
 
-        if (_response isEqualTo "") then {
+        // Array form returns [result, returnCode, errorCode]; non-zero means the call failed.
+        if ((_response param [1, 0]) != 0) then {
             // ACE extension unavailable (single player/editor); this one works there.
             copyToClipboard _text;
         };

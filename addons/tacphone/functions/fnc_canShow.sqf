@@ -21,13 +21,13 @@ switch (_showType) do {
     case (DISPLAY_MODE_CLOSED): { true }; //Can always close
     case (DISPLAY_MODE_HIDDEN): { true }; //Can always hide
     case (DISPLAY_MODE_DIALOG): {
-        ("ACE_Tacphone" in (ACE_player call EFUNC(common,uniqueItems))) &&
+        TACPHONE_HAS_DEVICE &&
         {[ACE_player, objNull, ["notOnMap", "isNotInside", "isNotSitting"]] call EFUNC(common,canInteractWith)}
     };
     case (DISPLAY_MODE_HUD): {
         //Same constraints as the microDAGR HUD
         ((cameraView != "GUNNER") || {(!isNull objectParent ACE_player) && {driver vehicle ACE_player == ACE_player}}) &&
-        {"ACE_Tacphone" in (ACE_player call EFUNC(common,uniqueItems))} &&
+        {TACPHONE_HAS_DEVICE} &&
         {[ACE_player, objNull, ["notOnMap", "isNotInside", "isNotSitting"]] call EFUNC(common,canInteractWith)}
     };
     default { false };

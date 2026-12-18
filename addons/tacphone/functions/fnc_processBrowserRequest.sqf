@@ -27,12 +27,15 @@ params ["_request", "_clientId", "_callback", "_callbackArgs"];
 diag_log ["request", _request, _clientId];
 #endif
 
-private _command = _request get "c";
+private _command = _request getOrDefault ["c", ""];
 
-// Remote access control is in-game only. A relay client must never be able to
-// mint pairing codes, create share links or kick other peers. This is a
-// prefix dispatch over many commands, so it is checked before the
-// single-command handler map below.
+// A non-string command would abort the `find` below; answer it like an unknown command.
+if (!(_command isEqualType "")) exitWith {
+    createHashMapFromArray [["ok", false], ["error", format ["unknown command: %1", _command]]]
+};
+
+// Paired peers are fully trusted; in-game-only checks are per-command opt-ins against unpaired LAN/debug clients.
+// RemoteAccess.* is such an opt-in and a prefix, so it is checked before the handler map below.
 if ((_command find "RemoteAccess.") == 0) exitWith {
     if (_clientId != "local") exitWith {
         diag_log format ["[TacPhone] Rejected %1 from remote client %2", _command, _clientId];
@@ -140,9 +143,7 @@ if (isNil QGVAR(browserRequestHandlers)) then {
         ["GetHostLog", {
             params [["_request", []], ["_clientId", ""]];
             // Extension diagnostics are only for the in-game page.
-            if (_clientId != "local") exitWith {
-                createHashMapFromArray [["ok", false], ["error", "forbidden"]];
-            };
+            ACE_TACPHONE_LOCAL_ONLY;
 
             private _log = ace_tacphone_hostLog;
             ace_tacphone_hostLog = [];
@@ -154,24 +155,18 @@ if (isNil QGVAR(browserRequestHandlers)) then {
         // These commands are compiled only into __A3_DEBUG__ builds and additionally
         // require the server-controlled "Allow debug mode" setting.
         ["Debug.Status", {
-            if (!(missionNamespace getVariable ["ace_tacphone_allowDebug", false])) exitWith {
-                createHashMapFromArray [["ok", false], ["error", "debug mode is disabled"]];
-            };
+            ACE_TACPHONE_REQUIRE_DEBUG;
 
             createHashMapFromArray [["ok", true], ["debug", true]];
         }],
         ["Debug.SetLocalDisplayMode", {
             params ["_request"];
-            if (!(missionNamespace getVariable ["ace_tacphone_allowDebug", false])) exitWith {
-                createHashMapFromArray [["ok", false], ["error", "debug mode is disabled"]];
-            };
+            ACE_TACPHONE_REQUIRE_DEBUG;
 
             [_request getOrDefault ["mode", ""]] call ace_tacphone_fnc_debugSetLocalDisplayMode;
         }],
         ["Debug.GetInterests", {
-            if (!(missionNamespace getVariable ["ace_tacphone_allowDebug", false])) exitWith {
-                createHashMapFromArray [["ok", false], ["error", "debug mode is disabled"]];
-            };
+            ACE_TACPHONE_REQUIRE_DEBUG;
 
             private _source = if (isNil "ace_tacphone_AppDataInterests") then { createHashMap } else { ace_tacphone_AppDataInterests };
             private _interests = createHashMap;
@@ -184,9 +179,7 @@ if (isNil QGVAR(browserRequestHandlers)) then {
             createHashMapFromArray [["ok", true], ["interests", _interests]];
         }],
         ["Debug.Notify.Reset", {
-            if (!(missionNamespace getVariable ["ace_tacphone_allowDebug", false])) exitWith {
-                createHashMapFromArray [["ok", false], ["error", "debug mode is disabled"]];
-            };
+            ACE_TACPHONE_REQUIRE_DEBUG;
 
             localNamespace setVariable [QGVAR(notifyTimes), []];
             createHashMapFromArray [["ok", true]];
@@ -208,9 +201,7 @@ if (isNil QGVAR(browserRequestHandlers)) then {
         // is kept for manual in-game console calls.
         ["Debug.Eval", {
             params ["_request"];
-            if (!(missionNamespace getVariable ["ace_tacphone_allowDebug", false])) exitWith {
-                createHashMapFromArray [["ok", false], ["error", "debug mode is disabled"]];
-            };
+            ACE_TACPHONE_REQUIRE_DEBUG;
 
             private _codeB64 = _request getOrDefault ["codeB64", ""];
             private _code = if (_codeB64 isEqualType "" && _codeB64 != "") then {
@@ -284,9 +275,7 @@ if (isNil QGVAR(browserRequestHandlers)) then {
         // JSON framing; SQF passes it through and returns the extension's raw response.
         ["WebHost.Send", {
             params [["_request", []], ["_clientId", ""]];
-            if (_clientId != "local") exitWith {
-                createHashMapFromArray [["ok", false], ["error", "forbidden"]];
-            };
+            ACE_TACPHONE_LOCAL_ONLY;
 
             private _payload = _request getOrDefault ["payload", ""];
             private _response = "arma_webhost" callExtension ["SendTo", [_payload]];
@@ -301,9 +290,7 @@ if (isNil QGVAR(browserRequestHandlers)) then {
         ["Interest.Clear", _interestHandler],
         ["Client.Disconnected", {
             params [["_request", []], ["_clientId", ""]];
-            if (_clientId != "local") exitWith {
-                createHashMapFromArray [["ok", false], ["error", "forbidden"]];
-            };
+            ACE_TACPHONE_LOCAL_ONLY;
 
             private _disconnected = _request getOrDefault ["clientId", ""];
 
@@ -320,6 +307,13 @@ if (isNil QGVAR(browserRequestHandlers)) then {
         ["Notify.Show", {  params ["_request"]; [_request] call FUNC(notifyShow) }],
         ["GetPlayerPos", { getPos player }],
         ["GetTime", { time }],
+        ["GetDate", {
+            // The mission's own date — the phone's wall clock: [year, month,
+            // day, hour, minute] (local effect, MP client dates are
+            // server-synced). Never the machine's real time. The whole value
+            // travels so other surfaces can use the date part, too.
+            date
+        }],
         ["GetGameInfo", {
             private _product = productVersion;
             private _versionNumber = if (count _product > 2) then { _product select 2 } else { 0 };
@@ -372,10 +366,10 @@ if (isNil QGVAR(browserRequestHandlers)) then {
         ["Localization.Get", {
             params ["_request"];
             // On-demand fallback only: used when the page could not load the file, or
-            // when a key is missing from a loaded table. At most 100 localize calls.
+            // when a key is missing from a loaded table. The web side bounds the
+            // batch; SQF must not double-check.
             private _keys = _request getOrDefault ["keys", []];
             if (!(_keys isEqualType [])) then { _keys = []; };
-            if (count _keys > 100) then { _keys resize 100 };
 
             private _strings = createHashMap;
             {
@@ -445,12 +439,4 @@ if (isNil QGVAR(browserRequestHandlers)) then {
     diag_log ["[TacPhone] browser request handlers ready"];
 };
 
-// `get` returns an empty array for missing keys, so check the key itself.
-if (!(_command in GVAR(browserRequestHandlers))) exitWith {
-    diag_log format ["[TacPhone] Unknown browser command: %1", _command];
-    createHashMapFromArray [["ok", false], ["error", format ["unknown command: %1", _command]]];
-};
-
-private _handler = (GVAR(browserRequestHandlers)) get _command;
-
-[_request, _clientId, _command] call _handler;
+[GVAR(browserRequestHandlers), _request, _clientId] call FUNC(dispatchBrowserRequest);

@@ -1,6 +1,6 @@
 [["ACE3 Equipment",LLSTRING(tacphoneCategory)], QGVAR(openPhoneKey), LLSTRING(openPhoneKey),
 {
-    if !("ACE_Tacphone" in (ACE_player call EFUNC(common,uniqueItems))) exitWith {};
+    if !TACPHONE_HAS_DEVICE exitWith {};
     [DISPLAY_MODE_DIALOG] call FUNC(openDisplay);
 },
 {false},

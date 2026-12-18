@@ -1,6 +1,7 @@
 PREP(canShow);
 PREP(dialogClosedEH);
 PREP(debugSetLocalDisplayMode);
+PREP(dispatchBrowserRequest);
 PREP(dispatchRequest);
 PREP(forwardTransportMessage);
 PREP(getInterestClients);

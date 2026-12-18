@@ -27,8 +27,6 @@
 
 params ["_request", ["_clientId", "local"], ["_callback", {}], ["_callbackArgs", []]];
 
-private _command = _request get "c";
-
 if (isNil QGVAR(browserRequestHandlers)) then {
     private _handlers = createHashMapFromArray [
         ["Increment", {
@@ -53,14 +51,6 @@ if (isNil QGVAR(browserRequestHandlers)) then {
     GVAR(browserRequestHandlers) = compileFinal _handlers;
 };
 
-// `get` returns an empty array for missing keys, so check the key itself.
-if (!(_command in GVAR(browserRequestHandlers))) exitWith {
-    diag_log format ["[TacPhone] Unknown SampleApp command: %1", _command];
-    createHashMapFromArray [["ok", false], ["error", format ["unknown command: %1", _command]]];
-};
-
-private _handler = (GVAR(browserRequestHandlers)) get _command;
-
 // The other direction (game -> phone) is a push, gated on a data interest so
 // the game only assembles data while some client holds it. See XEH_postInit.sqf
 // for the CBA handlers and the root README, "Data interests":
@@ -73,4 +63,4 @@ private _handler = (GVAR(browserRequestHandlers)) get _command;
 //     ]] call ace_tacphone_fnc_sendCommandToPhone; // -> Bool; the hub broadcasts to every web client
 // };
 
-[_request] call _handler;
+[GVAR(browserRequestHandlers), _request, _clientId] call ace_tacphone_fnc_dispatchBrowserRequest;

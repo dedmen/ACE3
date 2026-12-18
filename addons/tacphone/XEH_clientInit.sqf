@@ -7,7 +7,7 @@ GVAR(currentShowMode) = DISPLAY_MODE_CLOSED;
 
 //Add deviceKey entry:
 private _conditionCode = {
-    "ACE_Tacphone" in (ACE_player call EFUNC(common,uniqueItems))
+    TACPHONE_HAS_DEVICE
 };
 private _toggleCode = {
     if !([ACE_player, objNull, ["notOnMap", "isNotInside", "isNotSitting"]] call EFUNC(common,canInteractWith)) exitWith {};
