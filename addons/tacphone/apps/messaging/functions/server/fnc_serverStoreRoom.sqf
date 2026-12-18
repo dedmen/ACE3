@@ -79,6 +79,9 @@ _info set ["creator", _second == (_recordOrRoomId getOrDefault ["createdBy", ""]
 _participants set [_second, _info];
 
 private _playerRooms = GVAR(serverRoomsByPlayer) getOrDefaultCall [_second, {createHashMap}, true];
+// The value must be the record, not its id: serverSync broadcasts the values of
+// this map straight into serverBroadcastRoom, which reads "id" and "kind" off
+// them, and serverImportState writes the same shape.
 _playerRooms set [_recordOrRoomId get "id", _recordOrRoomId];
 
 true

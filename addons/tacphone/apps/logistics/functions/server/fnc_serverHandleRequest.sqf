@@ -26,38 +26,48 @@ params ["_request", "_clientId", "_sender"];
 // paths may see a request that is not a hashmap at all.
 private _command = if (_request isEqualType createHashMap) then { _request getOrDefault ["c", ""] } else { "" };
 
-if (!isServer) exitWith {
-    private _errorPush = createHashMapFromArray [
+// Every rejection answers the error AND pushes it, so the web (which only
+// sees pushes) can react to its own pending action. The optional requestId
+// scopes the push to one request; the reply is {ok: false, error: <message>}.
+private _errorPush = {
+    params [["_message", ""], ["_requestId", ""]];
+
+    // The requestId is whatever the web payload carried, and a malformed
+    // request may carry a hashmap or an array. Coerce it here so the error
+    // path itself cannot throw (!= on a non-string aborts the script) - the
+    // same normalization serverSetRequestState does on its way in.
+    if !(_requestId isEqualType "") then {
+        _requestId = "";
+    };
+
+    private _push = createHashMapFromArray [
         ["a", LOGISTICS_APP],
         ["c", "Error"],
         ["request", _command],
-        ["message", "Not the server"]
+        ["message", _message]
     ];
-    [_errorPush, [_sender]] call FUNC(serverPushAll);
-    createHashMapFromArray [["ok", false], ["error", "Not the server"]]
+    if (_requestId != "") then {
+        _push set ["requestId", _requestId];
+    };
+
+    // Player-scoped push, no interest gating: interests never reach the
+    // server machine, and an early-out would swallow the error on a
+    // dedicated server.
+    [_push, [_sender]] call FUNC(serverPushAll);
+    createHashMapFromArray [["ok", false], ["error", _message]];
+};
+
+if (!isServer) exitWith {
+    ["Not the server"] call _errorPush
 };
 
 if (!(_request isEqualType createHashMap)) exitWith {
-    private _errorPush = createHashMapFromArray [
-        ["a", LOGISTICS_APP],
-        ["c", "Error"],
-        ["request", _command],
-        ["message", "Invalid request"]
-    ];
-    [_errorPush, [_sender]] call FUNC(serverPushAll);
-    createHashMapFromArray [["ok", false], ["error", "Invalid request"]]
+    ["Invalid request"] call _errorPush
 };
 
 if (isNull _sender) exitWith {
     // The push targets nobody, but the rejected command still pushes like any other.
-    private _errorPush = createHashMapFromArray [
-        ["a", LOGISTICS_APP],
-        ["c", "Error"],
-        ["request", _command],
-        ["message", "No player"]
-    ];
-    [_errorPush, [_sender]] call FUNC(serverPushAll);
-    createHashMapFromArray [["ok", false], ["error", "No player"]]
+    ["No player"] call _errorPush
 };
 
 private _result = createHashMapFromArray [["ok", false]];
@@ -72,14 +82,7 @@ private _isDebugCommand = _command in ["Debug.CreateTestRequest", "Debug.SetRole
 if (_isDebugCommand && {!(missionNamespace getVariable ["ace_tacphone_allowDebug", false])}) exitWith {
     // Like every other rejection: answer the error AND push it, so the web
     // (which only sees pushes) gets the specific "debug disabled" message.
-    private _errorPush = createHashMapFromArray [
-        ["a", LOGISTICS_APP],
-        ["c", "Error"],
-        ["request", _command],
-        ["message", "debug disabled"]
-    ];
-    [_errorPush, [_sender]] call FUNC(serverPushAll);
-    createHashMapFromArray [["ok", false], ["error", "debug disabled"]]
+    ["debug disabled"] call _errorPush
 };
 #endif
 
@@ -131,27 +134,13 @@ switch (_command) do {
     };
 };
 
-// A rejected command answers the error AND pushes it, so the web can react to
-// its own pending action. The relay is fire-and-forget (the web only ever
-// receives `{ok: true, pending: true}`), so the push is scoped to the
-// requesting player with no interest gating (interests never reach the
-// server machine, and an early-out would swallow the error on a dedicated
-// server).
+// A rejected command answers the error AND pushes it, so the web can react
+// to its own pending action. The relay is fire-and-forget (the web only ever
+// receives `{ok: true, pending: true}`); the reply stays the handler's own
+// _result, the push carries its error text and the requestId when the
+// request named one.
 if (!(_result getOrDefault ["ok", false])) then {
-    private _errorPush = createHashMapFromArray [
-        ["a", "ACE_TacPhone_Logistics"],
-        ["c", "Error"],
-        ["request", _command],
-        ["message", _result getOrDefault ["error", "Request failed"]]
-    ];
-
-    private _requestId = _request getOrDefault ["requestId", ""];
-    if (_requestId != "") then {
-        _errorPush set ["requestId", _requestId];
-    };
-
-    // Player-scoped push: broadcast to all pages of the requesting player.
-    [_errorPush, [_sender]] call FUNC(serverPushAll);
+    [_result getOrDefault ["error", "Request failed"], _request getOrDefault ["requestId", ""]] call _errorPush;
 };
 
 _result

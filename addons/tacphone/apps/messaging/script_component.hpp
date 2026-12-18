@@ -23,6 +23,9 @@
 // Number of messages per ChatState.Room chunk.
 #define MESSAGING_SYNC_CHUNK_SIZE 100
 
+// Newest messages kept per room; older ones are trimmed silently at append time.
+#define MESSAGING_MAX_ROOM_MESSAGES 500
+
 // Chat object kind used for room invites carried by a normal chat message.
 // The payload is { roomId, roomName, inviteKey }.
 #define MESSAGING_INVITE_OBJECT_KIND "messaging.room_invite"

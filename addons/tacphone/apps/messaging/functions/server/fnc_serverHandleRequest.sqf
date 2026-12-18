@@ -5,6 +5,11 @@
  * dispatches to the matching fnc_server* handler and pushes an Error to the
  * requesting player when the command failed.
  *
+ * Relayed uids carry no sender identity: a claim only runs when it resolves to
+ * a connected player and agrees with the uid its client id first registered
+ * with. That keeps claims self-consistent; it is not authentication, because
+ * Arma has no cryptographic client identity.
+ *
  * Arguments:
  * 0: Request <HASHMAP> ({ "a": "Messaging", "c": "CreateRoom", ... })
  * 1: Client id <STRING> (page client that sent the request)
@@ -32,6 +37,21 @@ if (!(_request isEqualType createHashMap)) exitWith {
 private _command = _request getOrDefault ["c", ""];
 private _result = createHashMapFromArray [["ok", false]];
 
+// The relayed uid is only a claim: it must resolve to a connected player before anything runs.
+private _uid = if (isNull _sender) then { "" } else { getPlayerUID _sender };
+
+if (_uid == "") exitWith {
+    createHashMapFromArray [["ok", false], ["error", "No player"]]
+};
+
+// First-wins: a bound client id keeps the uid that registered it; "local" is never bound.
+private _boundUid = GVAR(serverClientUid) getOrDefault [_clientId, ""];
+
+if (_boundUid != "" && {_boundUid != _uid}) exitWith {
+    diag_log format ["[TacPhone] Rejected %1 from client %2 claiming uid %3", _command, _clientId, _uid];
+    createHashMapFromArray [["ok", false], ["error", "Client identity mismatch"]]
+};
+
 // One participant cache scope per request: the dispatch runs to completion
 // without yielding, so the cached participant and public list data (O3/O2)
 // stays valid for the whole run.
@@ -40,10 +60,14 @@ private _result = createHashMapFromArray [["ok", false]];
 #ifdef __A3_DEBUG__
 // Debug commands are opt-in twice: __A3_DEBUG__ here and the server/mission
 // allowDebug setting. The whole check and dispatch compile out in release.
-if ((_command find "Messaging.Debug.") == 0) exitWith {
-    if (!(missionNamespace getVariable [QEGVAR(tacphone,allowDebug), false])) exitWith {
-        createHashMapFromArray [["ok", false], ["error", "debug disabled"]]
-    };
+// Both guards stay top-level: a nested exitWith would only leave its branch.
+private _isDebugCommand = (_command find "Messaging.Debug.") == 0;
+
+if (_isDebugCommand && {!(missionNamespace getVariable [QEGVAR(tacphone,allowDebug), false])}) exitWith {
+    createHashMapFromArray [["ok", false], ["error", "debug disabled"]]
+};
+
+if (_isDebugCommand) exitWith {
     [_request, _command, _sender, _clientId] call FUNC(debugHandleRequest)
 };
 #endif
@@ -60,8 +84,12 @@ switch (_command) do {
     case "SetClientPresence": {
         // A registering client is visible by default, matching the local
         // handler default in FUNC(processBrowserRequest).
-        [_sender, _clientId, _request getOrDefault ["visible", true]] call FUNC(serverSetClientPresence);
-        _result set ["ok", true];
+        if (isNull _sender) then {
+            _result set ["error", "No player"];
+        } else {
+            [_sender, _clientId, _request getOrDefault ["visible", true]] call FUNC(serverSetClientPresence);
+            _result set ["ok", true];
+        };
     };
     case "ClientDisconnect": {
         [_clientId] call FUNC(clientRemoveClient);

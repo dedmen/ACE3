@@ -29,5 +29,10 @@ private _message = createHashMapFromArray [
     ["system", true]
 ];
 
-(_record get "messages") pushBack _message;
+private _messages = _record get "messages";
+_messages pushBack _message;
+// Silent oldest-first trim past the cap; the web side reconciles by message id.
+while {count _messages > MESSAGING_MAX_ROOM_MESSAGES} do {
+    _messages deleteAt 0;
+};
 [_message, _record] call FUNC(serverPushMessage);

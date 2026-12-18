@@ -3,7 +3,8 @@
  * Author: Dedmen
  * Handles an in-game group UnitJoined / UnitLeft event for every room that
  * invited the group. AI units are ignored; only human players become room
- * participants.
+ * participants. A join is denied unless the room creator resolves and sits on
+ * the joiner's side; the enemy-chat setting opens enemy joins.
  *
  * Arguments:
  * 0: Group id <STRING>
@@ -43,6 +44,15 @@ if (!isPlayer _unit && {!_isDebugUnit}) exitWith {};
 // cache scope for the whole run (O3/O2).
 [] call FUNC(serverBeginParticipantScope);
 
+// Same gate as FUNC(serverCanChat): the setting, plus the debug override.
+private _allowEnemyChat = missionNamespace getVariable [QEGVAR(tacphone,messagingAllowEnemyChat), false];
+
+#ifdef __A3_DEBUG__
+if (!isNil QGVAR(debugAllowEnemyChat)) then {
+    _allowEnemyChat = GVAR(debugAllowEnemyChat);
+};
+#endif
+
 private _roomIds = keys (GVAR(groupRooms) getOrDefault [_groupId, createHashMap]);
 
 {
@@ -72,8 +82,13 @@ private _roomIds = keys (GVAR(groupRooms) getOrDefault [_groupId, createHashMap]
             continue;
         };
 
+        // Fail closed: an unresolvable creator leaves no side to compare, so the join is denied.
         private _creator = [_record getOrDefault ["createdBy", ""]] call FUNC(getPlayerByUid);
-        private _allowed = isNull _creator || {str (side (group _unit)) == str (side (group _creator))};
+        private _allowed = if (isNull _creator) then {
+            false
+        } else {
+            str (side (group _creator)) == str (side (group _unit)) || {_allowEnemyChat}
+        };
 
         if (_allowed && {[_record, _uid] call FUNC(serverStoreRoom)}) then {
             private _info = _participants get _uid;

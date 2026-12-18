@@ -27,9 +27,7 @@
 
 params ["_request", "_sender"];
 
-if (!(missionNamespace getVariable ["ace_tacphone_allowDebug", false])) exitWith {
-    createHashMapFromArray [["ok", false], ["error", "debug mode is disabled"]]
-};
+ACE_TACPHONE_REQUIRE_DEBUG;
 
 REQUIRE_SENDER(_sender);
 

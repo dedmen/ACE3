@@ -33,7 +33,12 @@ if (isNull _sender) exitWith {
     createHashMapFromArray [["ok", false], ["error", "No player"]]
 };
 
+// Coerced like every other web field: a non-string key would error the hashmap lookup.
 private _requestId = _request getOrDefault ["requestId", ""];
+if !(_requestId isEqualType "") then {
+    _requestId = "";
+};
+
 private _record = GVAR(serverRequests) getOrDefault [_requestId, createHashMap];
 
 if (count _record == 0) exitWith {

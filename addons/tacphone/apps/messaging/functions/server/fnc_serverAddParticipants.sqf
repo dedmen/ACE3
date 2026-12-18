@@ -52,13 +52,16 @@ private _oldSides = [_record] call FUNC(serverParticipantSides);
 // Reviving a direct room turns it into a group room. The flip must happen
 // before the targets resolve: group tracking only accepts group rooms, so a
 // direct room would otherwise silently drop every group target. Guarded on
-// having targets so an empty request does not flip the kind without a
-// broadcast to announce it.
+// having targets so an empty request does not flip the kind; the broadcast
+// below announces the flip even when no target could be added.
 private _hasTargets = count (_request getOrDefault ["playerUids", []]) > 0
     || count (_request getOrDefault ["groupIds", []]) > 0;
 
+private _kindFlipped = false;
+
 if ((_record get "kind") == "direct" && {_hasTargets}) then {
     _record set ["kind", "group"];
+    _kindFlipped = true;
 };
 
 private _added = 0;
@@ -88,7 +91,7 @@ private _addedUids = [];
     } forEach (keys _participants);
 } forEach (_request getOrDefault ["groupIds", []]);
 
-if (_added > 0) then {
+if (_added > 0 || {_kindFlipped}) then {
     [_record] call FUNC(serverBroadcastRoom);
 
     // The broadcast carries the room, not its history; a newly added player

@@ -32,6 +32,11 @@ if (!isNil QGVAR(serverPlayerByUid)) then {
     GVAR(serverPlayerByUid) deleteAt _uid;
 };
 
+// Release every binding of the gone player; the reconnect binds fresh client ids.
+{
+    GVAR(serverClientUid) deleteAt _x;
+} forEach (keys (GVAR(serverPlayerClients) getOrDefault [_uid, createHashMap]));
+
 GVAR(serverPlayerClients) deleteAt _uid;
 
 [_uid] call FUNC(serverUpdatePresence);

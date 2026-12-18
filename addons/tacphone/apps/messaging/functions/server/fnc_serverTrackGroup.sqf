@@ -5,6 +5,10 @@
  * only PlayerUIDs; the group's current leader gets the `groupInvited` flag and
  * the server subscribes to the group's UnitJoined / UnitLeft / Deleted events.
  *
+ * The group has to sit on a side the sender may chat on: the sender's own side,
+ * or any side while the enemy-chat setting allows it (the FUNC(serverCanChat)
+ * gate, including the debug override).
+ *
  * The engine handlers are installed once per group and shared by every room
  * that tracks it; the last room to untrack removes them, so they never leak
  * on the group object.
@@ -38,6 +42,32 @@ private _group = grpNull;
 
 private _groups = _record getOrDefault ["groups", createHashMap];
 _record set ["groups", _groups];
+
+private _senderSide = str (side (group _sender));
+private _groupSide = "";
+
+if (isNull _group) then {
+    #ifdef __A3_DEBUG__
+    // Fake debug groups carry their side on the record; check it like a real group's.
+    _groupSide = (GVAR(debugFakeGroups) getOrDefault [_groupId, createHashMap]) getOrDefault ["side", ""];
+    #endif
+} else {
+    _groupSide = str (side _group);
+};
+
+// Same gate as FUNC(serverCanChat): the setting, plus the debug override.
+private _allowEnemyChat = missionNamespace getVariable [QEGVAR(tacphone,messagingAllowEnemyChat), false];
+
+#ifdef __A3_DEBUG__
+if (!isNil QGVAR(debugAllowEnemyChat)) then {
+    _allowEnemyChat = GVAR(debugAllowEnemyChat);
+};
+#endif
+
+if (_groupSide != "" && {_groupSide != _senderSide} && {!_allowEnemyChat}) exitWith {
+    diag_log format ["[TacPhone] Rejected tracking group %1 for side %2", _groupId, _senderSide];
+    0
+};
 
 if (isNull _group) exitWith {
     private _added = 0;
@@ -128,7 +158,6 @@ if (count _tracked == 0) then {
 };
 
 private _added = 0;
-private _senderSide = str (side (group _sender));
 private _participants = _record get "participants";
 private _groupName = groupId _group;
 private _senderGroup = group _sender;
@@ -161,7 +190,7 @@ if (!isNull _senderGroup && {([_senderGroup] call FUNC(getGroupId)) == _groupId}
 
     // Real players are always eligible. AI is ignored unless the debug tooling
     // explicitly marks the unit for group-event testing.
-    if ((isPlayer _x || _debugUnit) && {_memberUid != ""} && {str (side (group _x)) == _senderSide}) then {
+    if ((isPlayer _x || _debugUnit) && {_memberUid != ""} && {str (side (group _x)) == _senderSide || {_allowEnemyChat}}) then {
         if ([_record, _memberUid] call FUNC(serverStoreRoom)) then {
             _added = _added + 1;
         };

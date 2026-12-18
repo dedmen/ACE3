@@ -102,8 +102,8 @@ if (isNil QGVAR(browserRequestHandlers)) then {
 };
 
 // Commands without a local handler are relayed to the mission server, which
-// answers with pushes. `get` returns an empty array for missing keys, so
-// check the key itself.
+// answers with pushes. `get` returns Nothing for missing keys, so check the
+// key itself with `in`.
 private _handlers = GVAR(browserRequestHandlers);
 if (_command in _handlers) exitWith {
     [_request, _clientId, _uid] call (_handlers get _command);

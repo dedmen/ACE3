@@ -1,5 +1,10 @@
 // This file is only for use within ACE, you would not use this when creating 3rd party apps in stand-alone PBO's
 
+// Root TacPhone macros (ACE_TACPHONE_REQUIRE_DEBUG and friends). Included
+// before the app-level component so its COMPONENT redefine still wins over
+// the root's `COMPONENT tacphone`.
+#include "..\..\script_component.hpp"
+
 #define APPNAME Logistics
 #define COMPONENT_BEAUTIFIED Tacphone App Logistics
 

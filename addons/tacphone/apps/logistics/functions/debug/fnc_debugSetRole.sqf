@@ -21,9 +21,7 @@
 
 params ["_request", "_sender"];
 
-if (!(missionNamespace getVariable ["ace_tacphone_allowDebug", false])) exitWith {
-    createHashMapFromArray [["ok", false], ["error", "debug mode is disabled"]]
-};
+ACE_TACPHONE_REQUIRE_DEBUG;
 
 // Empty overrides keep the normal path: the sender's own uid and name. The
 // payload values are JSON strings; `str` would add quotes to them.

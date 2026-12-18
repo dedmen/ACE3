@@ -9,7 +9,7 @@
  * direct room again re-adds the creator when they no longer participate and
  * re-broadcasts it. Group rooms get a
  * "grp:<counter>_<random>" id. Player targets follow the enemy-chat setting;
- * group targets always have to be on the creator's side.
+ * group targets have to be on the creator's side unless it allows enemy groups.
  *
  * A group room spec may carry "public": true, which clears the invite key
  * after storage so any same-side player can join the room without an invite.
@@ -60,24 +60,29 @@ private _targets = [_uid];
 // can be followed through the engine group event handlers.
 private _groupIds = _spec getOrDefault ["groupIds", []];
 
+// Guards stay top-level: a nested exitWith would only leave its branch (see FUNC(serverRemoveParticipants)).
+if (_kind == "direct" && {count _targets != 2}) exitWith {
+    createHashMapFromArray [["ok", false], ["error", "Direct rooms need exactly one other participant"]]
+};
+
+private _otherUid = "";
+
+if (_kind == "direct") then {
+    _otherUid = _targets select 1;
+};
+
+if (_otherUid != "" && {!([_sender, _otherUid] call FUNC(serverCanChat))}) exitWith {
+    createHashMapFromArray [["ok", false], ["error", "Chatting with this player is not allowed"]]
+};
+
 if (_kind == "direct") exitWith {
-    if (count _targets != 2) exitWith {
-        createHashMapFromArray [["ok", false], ["error", "Direct rooms need exactly one other participant"]]
-    };
-
-    private _otherUid = _targets select 1;
-
-    if (!([_sender, _otherUid] call FUNC(serverCanChat))) exitWith {
-        createHashMapFromArray [["ok", false], ["error", "Chatting with this player is not allowed"]]
-    };
-
     private _uids = [_uid, _otherUid];
     _uids sort true;
 
     private _roomId = format ["dm:%1:%2", _uids select 0, _uids select 1];
     private _existing = GVAR(serverRooms) getOrDefault [_roomId, createHashMap];
 
-    if (count _existing > 0) exitWith {
+    if (count _existing > 0) then {
         // A direct room can outlive its creator (who left it); re-creating
         // must re-add the creator, otherwise their page opens a room they
         // no longer have.
@@ -88,12 +93,12 @@ if (_kind == "direct") exitWith {
         [_existing] call FUNC(serverBroadcastRoom);
 
         createHashMapFromArray [["ok", true], ["roomId", _roomId], ["existing", true]]
-    };
+    } else {
+        private _record = [_roomId, "direct", "", _targets, _uid] call FUNC(serverStoreRoom);
+        [_record] call FUNC(serverBroadcastRoom);
 
-    private _record = [_roomId, "direct", "", _targets, _uid] call FUNC(serverStoreRoom);
-    [_record] call FUNC(serverBroadcastRoom);
-
-    createHashMapFromArray [["ok", true], ["roomId", _roomId]]
+        createHashMapFromArray [["ok", true], ["roomId", _roomId]]
+    }
 };
 
 // A group room may start with only the creator; participants are added later.

@@ -36,20 +36,23 @@ private _rooms = _state getOrDefault ["rooms", []];
 // Validate before wiping, so a malformed entry aborts with the live rooms
 // intact instead of destroying them without a replacement.
 private _seenRoomIds = createHashMap;
+private _valid = true;
 
 {
+    if (!_valid) exitWith {};
+
     private _data = _x;
 
-    if (!(_data isEqualType createHashMap)) exitWith {};
+    if (!(_data isEqualType createHashMap)) exitWith { _valid = false };
 
     private _roomId = _data getOrDefault ["id", ""];
 
-    if (!(_roomId isEqualType "") || {_roomId == ""}) exitWith {};
+    if (!(_roomId isEqualType "") || {_roomId == ""}) exitWith { _valid = false };
 
     // A duplicate id would overwrite the first record while its
     // serverRoomsByPlayer entries keep pointing at the orphaned record,
     // desyncing the two maps.
-    if (_seenRoomIds getOrDefault [_roomId, false]) exitWith {};
+    if (_seenRoomIds getOrDefault [_roomId, false]) exitWith { _valid = false };
     _seenRoomIds set [_roomId, true];
 
     // A malformed participant pair would corrupt the rebuilt record: a
@@ -59,9 +62,14 @@ private _seenRoomIds = createHashMap;
         private _uid = _entry param [0, ""];
         private _info = _entry param [1, nil];
 
-        if ((count _entry != 2) || {!(_uid isEqualType "") || {_uid == ""}} || {!(_info isEqualType createHashMap)}) exitWith {};
+        if ((count _entry != 2) || {!(_uid isEqualType "") || {_uid == ""}} || {!(_info isEqualType createHashMap)}) exitWith { _valid = false };
     } forEach (_data getOrDefault ["participants", []]);
+
+    if (!_valid) exitWith {};
 } forEach _rooms;
+
+// An exitWith inside the loops only leaves the loop; this is the actual abort.
+if (!_valid) exitWith {};
 
 // Untrack the groups of the rooms being replaced: the engine event handlers
 // and the tracking maps must not outlive the records that reference them.

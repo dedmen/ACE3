@@ -30,31 +30,35 @@ REQUIRE_SENDER(_sender);
 private _roomId = _request getOrDefault ["roomId", ""];
 private _record = createHashMap;
 private _uid = getPlayerUID _sender;
+private _newRoom = _request getOrDefault ["newRoom", createHashMap];
+private _createError = createHashMap;
 
-if (_roomId != "") then {
-    ROOM_OR_ERROR(_record,_roomId,"Room not found");
+// Guards stay top-level: a nested exitWith would only leave its branch (see FUNC(serverRemoveParticipants)).
+if (_roomId == "" && {count _newRoom == 0}) exitWith {
+    createHashMapFromArray [["ok", false], ["error", "No room to invite to"]]
+};
 
-    if (!(_uid in (_record get "participants"))) exitWith {
-        createHashMapFromArray [["ok", false], ["error", "Not a room member"]]
-    };
-} else {
-    private _newRoom = _request getOrDefault ["newRoom", createHashMap];
-
-    if (count _newRoom == 0) exitWith {
-        createHashMapFromArray [["ok", false], ["error", "No room to invite to"]]
-    };
-
+if (_roomId == "") then {
     private _createResult = [createHashMapFromArray [
         ["c", "CreateRoom"],
         ["room", _newRoom]
     ], _sender] call FUNC(serverCreateRoom);
 
-    if (!(_createResult getOrDefault ["ok", false])) exitWith {
-        _createResult
+    if (!(_createResult getOrDefault ["ok", false])) then {
+        _createError = _createResult;
+    } else {
+        _roomId = _createResult getOrDefault ["roomId", ""];
     };
+};
 
-    _roomId = _createResult getOrDefault ["roomId", ""];
-    ROOM_OR_ERROR(_record,_roomId,"Room not found");
+if (count _createError > 0) exitWith {
+    _createError
+};
+
+ROOM_OR_ERROR(_record,_roomId,"Room not found");
+
+if (!(_uid in (_record get "participants"))) exitWith {
+    createHashMapFromArray [["ok", false], ["error", "Not a room member"]]
 };
 
 private _participants = _record get "participants";
@@ -111,7 +115,12 @@ private _message = [createHashMapFromArray [
     ["objects", [_inviteObject]]
 ], _sender] call FUNC(assembleMessage);
 
-(_record get "messages") pushBack _message;
+private _messages = _record get "messages";
+_messages pushBack _message;
+// Silent oldest-first trim past the cap; the web side reconciles by message id.
+while {count _messages > MESSAGING_MAX_ROOM_MESSAGES} do {
+    _messages deleteAt 0;
+};
 
 // Room participants see the invite like any other message.
 [_message, _record] call FUNC(serverPushMessage);

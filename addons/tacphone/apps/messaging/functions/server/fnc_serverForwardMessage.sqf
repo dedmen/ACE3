@@ -48,31 +48,35 @@ if (count _original == 0) exitWith {
 
 private _targetRoomId = _request getOrDefault ["targetRoomId", ""];
 private _targetRecord = createHashMap;
+private _newRoom = _request getOrDefault ["newRoom", createHashMap];
+private _createError = createHashMap;
 
-if (_targetRoomId != "") then {
-    ROOM_OR_ERROR(_targetRecord,_targetRoomId,"Target room not found");
+// Guards stay top-level: a nested exitWith would only leave its branch (see FUNC(serverRemoveParticipants)).
+if (_targetRoomId == "" && {count _newRoom == 0}) exitWith {
+    createHashMapFromArray [["ok", false], ["error", "No target room"]]
+};
 
-    if (!(_uid in (_targetRecord get "participants"))) exitWith {
-        createHashMapFromArray [["ok", false], ["error", "Not a member of the target room"]]
-    };
-} else {
-    private _newRoom = _request getOrDefault ["newRoom", createHashMap];
-
-    if (count _newRoom == 0) exitWith {
-        createHashMapFromArray [["ok", false], ["error", "No target room"]]
-    };
-
+if (_targetRoomId == "") then {
     private _createResult = [createHashMapFromArray [
         ["c", "CreateRoom"],
         ["room", _newRoom]
     ], _sender] call FUNC(serverCreateRoom);
 
-    if (!(_createResult getOrDefault ["ok", false])) exitWith {
-        _createResult
+    if (!(_createResult getOrDefault ["ok", false])) then {
+        _createError = _createResult;
+    } else {
+        _targetRoomId = _createResult getOrDefault ["roomId", ""];
     };
+};
 
-    _targetRoomId = _createResult getOrDefault ["roomId", ""];
-    ROOM_OR_ERROR(_targetRecord,_targetRoomId,"Target room not found");
+if (count _createError > 0) exitWith {
+    _createError
+};
+
+ROOM_OR_ERROR(_targetRecord,_targetRoomId,"Target room not found");
+
+if (!(_uid in (_targetRecord get "participants"))) exitWith {
+    createHashMapFromArray [["ok", false], ["error", "Not a member of the target room"]]
 };
 
 private _forwarded = createHashMapFromArray [
@@ -98,7 +102,12 @@ private _messageData = createHashMapFromArray [
 
 private _message = [_messageData, _sender] call FUNC(assembleMessage);
 
-(_targetRecord get "messages") pushBack _message;
+private _messages = _targetRecord get "messages";
+_messages pushBack _message;
+// Silent oldest-first trim past the cap; the web side reconciles by message id.
+while {count _messages > MESSAGING_MAX_ROOM_MESSAGES} do {
+    _messages deleteAt 0;
+};
 [_message, _targetRecord] call FUNC(serverPushMessage);
 
 createHashMapFromArray [

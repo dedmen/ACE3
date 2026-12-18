@@ -40,6 +40,13 @@ Every push carries `a: "Messaging"`, `c` and `now` (server mission time).
   Client ids are `"local"` (the in-game phone) plus one id per external page;
   the in-game relay hub tags forwarded requests `__sourceClient`, which the
   SQF dispatch resolves as that id (see `websource/AGENTS/remote.md`).
+- `GVAR(serverClientUid)`: client id -> uid, bound first-wins at the client's
+  first registration and released when it disconnects, so the same player can
+  bind a fresh client id after a reconnect while a live client id never rebinds.
+  `"local"` is the per-machine in-game page and is never bound. The binding
+  only keeps uid claims self-consistent — Arma carries no sender identity, so
+  it is not authentication; `fnc_serverHandleRequest` rejects claims that do
+  not resolve to a player or disagree with the binding.
 - `GVAR(serverPlayerPresence)`: player uid -> `available` / `minimized` / `offline`.
 - `GVAR(serverPlayerByUid)`: player uid -> player object (O(1) lookup cache for
   `fnc_getPlayerByUid`; created lazily, entries drop on `HandleDisconnect`).
@@ -97,6 +104,14 @@ participant's map. Direct room id `dm:<lower uid>:<higher uid>`; group room id
   with `allowEnemyChat`) is listed for no side while staying usable to its
   members. `JoinRoom` is unchanged: an empty or missing key matches a public
   room and the group side check still runs.
+- **Group sides**: `fnc_serverTrackGroup` rejects a group whose side differs
+  from the sender's while `messagingAllowEnemyChat` is off (the same gate
+  `fnc_serverCanChat` uses, debug override included), so tracking, the initial
+  member sweep and `fnc_serverAddParticipants` all honour it. Engine-event
+  joins (`fnc_serverGroupChanged`) deny when the room creator no longer
+  resolves and otherwise apply the same gate. A manual `JoinRoom` into a group
+  room still requires the joiner's side to match every participant's, even
+  with enemy chat on.
 
 ## Presence
 

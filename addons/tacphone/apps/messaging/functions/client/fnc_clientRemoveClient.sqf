@@ -51,4 +51,7 @@ if (_ownerUid == "") exitWith {};
 private _clients = GVAR(serverPlayerClients) get _ownerUid;
 _clients deleteAt _clientId;
 
+// Release the identity binding; a reconnecting page binds its fresh client id.
+GVAR(serverClientUid) deleteAt _clientId;
+
 [_ownerUid] call FUNC(serverUpdatePresence);

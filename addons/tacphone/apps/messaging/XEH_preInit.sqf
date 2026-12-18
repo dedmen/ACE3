@@ -11,6 +11,7 @@ PREP_RECOMPILE_END;
 GVAR(serverRooms) = createHashMap; // room id -> room record
 GVAR(serverRoomsByPlayer) = createHashMap; // player uid -> HashMap<room id, room record>
 GVAR(serverPlayerClients) = createHashMap; // player uid -> HashMap<client id, visible>
+GVAR(serverClientUid) = createHashMap; // client id -> uid, first-wins, released when the client disconnects
 GVAR(serverPlayerPresence) = createHashMap; // player uid -> "available" | "minimized" | "offline"
 GVAR(serverMessageCounter) = 0;
 GVAR(serverRoomCounter) = 0;
