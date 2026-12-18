@@ -11,24 +11,23 @@
  * ANY (Usually Hashmap or Promise)
  *
  * Example:
- * [] call ace_tacphone_map_fnc_processBrowserRequest
+ * [] call ace_tacphone_Map_fnc_processBrowserRequest
  *
  * Public: No
  */
 
-params ["_request"];
+params ["_request", "_clientId"];
 
 // _request is { "a": "AppName", "c": "CommandName", ... }
 // AppName was already resolved, that's why we're here now
-
-private _command = _request get "c";
 
 if (isNil QGVAR(browserRequestHandlers)) then {
     private _handlers = createHashMapFromArray [
         ["GetAllMarkers", {
             //Register existing markers
 
-            //#TODO the maximum result length here is limited by format[], which is about 8MB. Which should be enough. Alternative is to send separate messages per marker like:
+            // The reply size is bounded by format[] at ~8MB, which is plenty
+            // for the marker counts we support.
             private _allMarkers = allMapMarkers apply {_x call ace_tacphone_Map_fnc_assembleMarkerInfo};
 
             private _result = createHashMap;
@@ -38,10 +37,17 @@ if (isNil QGVAR(browserRequestHandlers)) then {
         ["GetMarkerChannels", {
             call ace_tacphone_Map_fnc_getMarkerChannels
         }],
-        ["getTerrainHeight", {
+        ["GetTerrainHeight", {
             params ["_request"];
-            // Heights above sea level for the requested 2D positions, in the same order.
             private _positions = _request getOrDefault ["positions", []];
+
+            // The web side chunks its own requests, so this is a backstop for
+            // malformed or legacy clients.
+            if (count _positions > TERRAIN_HEIGHT_MAX_POINTS) exitWith {
+                createHashMapFromArray [["ok", false], ["error", "too-many-positions"]];
+            };
+
+            // Heights above sea level for the requested 2D positions, in the same order.
             _positions apply { getTerrainHeight _x };
         }],
         ["GetPlayerTravelMode", {
@@ -50,8 +56,8 @@ if (isNil QGVAR(browserRequestHandlers)) then {
         }],
         ["SetGpsUpdateRate", {
             params ["_request"];
-            // The Map's "gpsUpdateRate" option (Hz); always sent by the web.
-            [_request get "hz"] call ace_tacphone_Map_fnc_setGpsUpdateRate
+            // The Map's "gpsUpdateRate" option (Hz); a missing key falls into the range check.
+            [_request getOrDefault ["hz", -1]] call ace_tacphone_Map_fnc_setGpsUpdateRate
         }],
 #ifdef __A3_DEBUG__
         ["Debug.PrepareBoat", {
@@ -150,6 +156,8 @@ if (isNil QGVAR(browserRequestHandlers)) then {
             // the markerDeleted EH then pushes Marker.Delete to the phones
             deleteMarker _markerName;
 
+            // The web sends this fire-and-forget and never reads the reply; it
+            // exists so a manual call can confirm the deleted name.
             private _result = createHashMap;
             _result set ["deleted", true];
             _result set ["name", _markerName];
@@ -161,12 +169,4 @@ if (isNil QGVAR(browserRequestHandlers)) then {
     GVAR(browserRequestHandlers) = compileFinal _handlers;
 };
 
-// `get` returns an empty array for missing keys, so check the key itself.
-if (!(_command in GVAR(browserRequestHandlers))) exitWith {
-    diag_log format ["[TacPhone] Unknown Map command: %1", _command];
-    createHashMapFromArray [["ok", false], ["error", format ["unknown command: %1", _command]]];
-};
-
-private _handler = (GVAR(browserRequestHandlers)) get _command;
-
-[_request] call _handler;
+[GVAR(browserRequestHandlers), _request, _clientId] call ace_tacphone_fnc_dispatchBrowserRequest;

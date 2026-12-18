@@ -11,7 +11,7 @@
  * Result <HASHMAP> (contains the created marker name)
  *
  * Example:
- * [createHashMapFromArray [["position", [100, 200]], ["type", "mil_dot"], ["color", "Default"], ["label", "Marker"]]] call ace_tacphone_map_fnc_createMarker
+ * [createHashMapFromArray [["position", [100, 200]], ["type", "mil_dot"], ["color", "Default"], ["label", "Marker"]]] call ace_tacphone_Map_fnc_createMarker
  *
  * Public: No
  */
@@ -28,7 +28,13 @@ if (!_isUpdate && {!("position" in _markerData)}) exitWith { createHashMap };
 // _USER_DEFINED markers are associated with the player that created them. The format is
 // _USER_DEFINED #<PlayerID>/<MarkerID>/<ChannelID>, the MarkerID only has to be unique.
 if (_markerName == "") then {
-    _markerName = format ["_USER_DEFINED #%1/ACE_TP%2/%3", getPlayerID player, floor (diag_tickTime * 1000), _channel];
+    // Counter next to the timestamp: two creates in the same frame share one diag_tickTime.
+    // Split in two statements: a binary + straight after getVariable's argument list
+    // is misparsed at runtime ("Generic error in expression").
+    private _counter = missionNamespace getVariable [QGVAR(markerNameCounter), 0];
+    _counter = _counter + 1;
+    GVAR(markerNameCounter) = _counter;
+    _markerName = format ["_USER_DEFINED #%1/ACE_TP%2_%3/%4", getPlayerID player, floor (diag_tickTime * 1000), _counter, _channel];
 };
 
 private _position = _markerData getOrDefault ["position", [0, 0, 0]];
@@ -58,9 +64,13 @@ if (_shape == "") then {
 
 // Update existing marker
 if (_isUpdate) exitWith {
-    isNil { //Critical section, to prevent markerUpdated EH from spamming updates
-        GVAR(ignoreMarkerUpdate) = true;
-
+    // Critical section, to prevent markerUpdated EH from spamming updates.
+    // The setMarker calls run in their own scope, so a runtime error (e.g. a
+    // malformed field from a non-web caller) aborts that scope only, and the
+    // reset below still runs: the flag can never stick true and silently drop
+    // every future marker push.
+    GVAR(ignoreMarkerUpdate) = true;
+    isNil {
         if ("position" in _markerData) then { _markerName setMarkerPosLocal _position; };
         if ("type" in _markerData) then { _markerName setMarkerTypeLocal _type; };
         if ("color" in _markerData) then { _markerName setMarkerColorLocal _color; };
@@ -77,9 +87,8 @@ if (_isUpdate) exitWith {
         } else {
             _markerName setMarkerText (markerText _markerName);
         };
-
-        GVAR(ignoreMarkerUpdate) = false;
     };
+    GVAR(ignoreMarkerUpdate) = false;
 
     [_markerName] call FUNC(onMarkerPosChanged);
 
@@ -90,9 +99,9 @@ if (_isUpdate) exitWith {
 };
 
 // Create new marker local first to save some network traffic
-isNil { //Critical section, to prevent markerUpdated EH from spamming updates
-    GVAR(ignoreMarkerUpdate) = true;
-
+// (flag handling as in the update path above: the reset always runs)
+GVAR(ignoreMarkerUpdate) = true;
+isNil {
     private _marker = createMarkerLocal [_markerName, _position, _channel, player];
 
     _marker setMarkerTypeLocal _type;
@@ -106,9 +115,8 @@ isNil { //Critical section, to prevent markerUpdated EH from spamming updates
     if ("polyline" in _markerData && {count _polyline > 3 && {count _polyline mod 2 == 0}}) then { _marker setMarkerPolylineLocal _polyline; };
 
     _marker setMarkerText _text; //This last call will make it public and transfer over network
-
-    GVAR(ignoreMarkerUpdate) = false;
 };
+GVAR(ignoreMarkerUpdate) = false;
 
 [_markerName] call FUNC(onMarkerCreated);
 

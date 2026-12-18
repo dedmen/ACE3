@@ -13,7 +13,7 @@
  * None
  *
  * Example:
- * ["ACE_TacPhone_Map.markers", true] call ace_tacphone_map_fnc_onInterestChanged
+ * ["ACE_TacPhone_Map.markers", true] call ace_tacphone_Map_fnc_onInterestChanged
  *
  * Public: No
  */
@@ -90,6 +90,8 @@ if (_interest == INTEREST_GPS) exitWith {
             _handlers set ["GetOutMan", player addEventHandler ["GetOutMan", FUNC(onGpsVehicleChanged)]];
 
             GVAR(gpsVehicleEventHandlers) = _handlers;
+            // Stored for the deactivation removal; the engine transfers the pair to a respawned unit.
+            GVAR(gpsVehicleEventUnit) = player;
         };
     } else {
         // Not running, nothing to stop
@@ -99,14 +101,16 @@ if (_interest == INTEREST_GPS) exitWith {
         };
 
         if (!isNil QGVAR(gpsVehicleEventHandlers)) then {
-            // The handlers live on the player object; between respawns there can be none left to clean.
-            if (!isNull player) then {
+            // The armed unit; after a respawn the engine moved the handlers to the new unit, so this can miss.
+            private _unit = GVAR(gpsVehicleEventUnit);
+            if (!isNil "_unit" && {!isNull _unit}) then {
                 {
-                    player removeEventHandler [_x, _y];
+                    _unit removeEventHandler [_x, _y];
                 } forEach GVAR(gpsVehicleEventHandlers);
             };
 
             GVAR(gpsVehicleEventHandlers) = nil;
+            GVAR(gpsVehicleEventUnit) = nil;
         };
     };
 };

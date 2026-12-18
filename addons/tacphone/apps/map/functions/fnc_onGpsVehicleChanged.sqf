@@ -13,20 +13,19 @@
  * None
  *
  * Example:
- * player addEventHandler ["GetInMan", ace_tacphone_map_fnc_onGpsVehicleChanged]
+ * player addEventHandler ["GetInMan", ace_tacphone_Map_fnc_onGpsVehicleChanged]
  *
  * Public: No
  */
 
 params ["_unit", "_role", "_vehicle", "_turret"];
 
-// Cheap early-out before any data assembly, nobody is interested
-if (([INTEREST_GPS] call EFUNC(tacphone,getInterestClients)) isEqualTo []) exitWith {};
+ACE_TACPHONE_REQUIRE_INTEREST(INTEREST_GPS);
 
 // The vehicle is not fully occupied yet when the event fires, defer one frame
 [{
     // The interest can be released while we wait for the next frame
-    if (([INTEREST_GPS] call EFUNC(tacphone,getInterestClients)) isEqualTo []) exitWith {};
+    ACE_TACPHONE_REQUIRE_INTEREST(INTEREST_GPS);
 
     private _update = call FUNC(getPlayerTravelMode);
     _update set ["a", "ACE_TacPhone_Map"];

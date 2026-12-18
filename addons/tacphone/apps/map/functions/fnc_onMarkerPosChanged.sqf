@@ -11,25 +11,24 @@
  * None
  *
  * Example:
- * ["marker_0"] call ace_tacphone_map_fnc_onMarkerPosChanged
+ * ["marker_0"] call ace_tacphone_Map_fnc_onMarkerPosChanged
  *
  * Public: No
  */
 
 params ["_marker"];
 
-if (GVAR(ignoreMarkerUpdate)) exitWith {};
+if (!isNil QGVAR(ignoreMarkerUpdate) && {GVAR(ignoreMarkerUpdate)}) exitWith {};
 
 // filter invalid marker, I don't know why this happens but it does
 if (markerColor _marker == "") exitWith {};
 
-// Cheap early-out before any marker work, nobody is interested
-if (([INTEREST_MARKERS] call EFUNC(tacphone,getInterestClients)) isEqualTo []) exitWith {};
+ACE_TACPHONE_REQUIRE_INTEREST(INTEREST_MARKERS);
 
 private _info = _marker call FUNC(assembleMarkerInfo);
 
 private _clientInstanceRequest = createHashMap;
-_clientInstanceRequest set ["a", "ACE_TacPhone_Map"]; //#TODO hashmap syntax once HEMTT supports it
+_clientInstanceRequest set ["a", "ACE_TacPhone_Map"];
 _clientInstanceRequest set ["c", "Marker.Upsert"];
 _clientInstanceRequest set ["marker", _info];
 

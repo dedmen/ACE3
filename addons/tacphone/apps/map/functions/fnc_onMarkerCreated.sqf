@@ -10,14 +10,13 @@
  * None
  *
  * Example:
- * ["marker_0"] call ace_tacphone_map_fnc_onMarkerCreated
+ * ["marker_0"] call ace_tacphone_Map_fnc_onMarkerCreated
  *
  * Public: No
  */
 params ["_markerName"];
 
-// Cheap early-out before any marker work, nobody is interested
-if (([INTEREST_MARKERS] call EFUNC(tacphone,getInterestClients)) isEqualTo []) exitWith {};
+ACE_TACPHONE_REQUIRE_INTEREST(INTEREST_MARKERS);
 
 //After ACE marker edit, the direction/angle isn't set yet when this is called
 [{
@@ -27,12 +26,12 @@ if (([INTEREST_MARKERS] call EFUNC(tacphone,getInterestClients)) isEqualTo []) e
     if (markerColor _markerName == "") exitWith {};
 
     // The interest can be released while we wait for the next frame
-    if (([INTEREST_MARKERS] call EFUNC(tacphone,getInterestClients)) isEqualTo []) exitWith {};
+    ACE_TACPHONE_REQUIRE_INTEREST(INTEREST_MARKERS);
 
     private _info = _markerName call FUNC(assembleMarkerInfo);
 
     private _clientInstanceRequest = createHashMap;
-    _clientInstanceRequest set ["a", "ACE_TacPhone_Map"]; //#TODO hashmap syntax once HEMTT supports it
+    _clientInstanceRequest set ["a", "ACE_TacPhone_Map"];
     _clientInstanceRequest set ["c", "Marker.Upsert"];
     _clientInstanceRequest set ["marker", _info];
 
