@@ -156,6 +156,11 @@ ARMA_PROCESSES = (
     "Arma3Retail_DX11.exe", "Arma3Retail_DX11_x64.exe",
     "Arma3.exe", "Arma3_x64.exe", "Arma3_DX11.exe", "Arma3_DX11_x64.exe",
     "Arma3Server.exe", "Arma3Server_x64.exe",
+    # wildcard, last: custom/profiling client images such as
+    # arma3client_x64_profiling_<build>_v14.exe that the fixed names miss
+    # (a frozen custom client then survived --kill and kept locking the
+    # staged auto-start PBO)
+    "arma3*",
 )
 
 
@@ -378,7 +383,6 @@ def minimize_game_window(pid, timeout=20, guard=45):
                 user32.ShowWindow(hwnd, SW_MINIMIZE)
         time.sleep(1)
     return True
-
 
 def wait_for_ready(proc, start_ts, pre_rpts, timeout=300, mp=False):
     """Tail the new RPT and report readiness milestones.

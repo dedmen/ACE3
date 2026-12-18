@@ -14,7 +14,7 @@
 //    with its OK button (idc 1) one tick after it opens.  ondone.sqf
 //    (OnMissionPreview) sets the done flag, which stops the retry.
 //
-// 2. MP lobby state machine (hostConfirmed): display 70
+// 2. MP lobby state machine: display 70
 //    (RscDisplayMultiplayerSetup) is the role lobby.  Role phase:
 //    role list CA_ValueRoles (idc 109), then OK (idc 1) once enabled -
 //    LOCK is never pressed, OK alone starts the mission.
@@ -86,7 +86,13 @@ _terminal =
         isNull (findDisplay 70),
         isNull (findDisplay 52)];
 };
-if (_hostConfirmed && _ph < 5) then
+// Not gated on hostConfirmed alone: that flag is only set by the 3DEN
+// context's host-dialog branch, and 3DEN stops ticking EachFrame as soon
+// as the engine starts loading the preview - often after a single
+// do3DENAction, so the flag can stay false while display 70 (the role
+// lobby) is already up and waiting for a human. The role list is its own
+// proof: phase 0 only acts on a filled CA_ValueRoles list.
+if ((_hostConfirmed || !(isNull (findDisplay 70))) && _ph < 5) then
 {
     private "_phAt";
     _phAt = uiNamespace getVariable ["ace3debug_lobbyPhaseAt", 0];
@@ -102,7 +108,10 @@ if (_hostConfirmed && _ph < 5) then
                 _rl = _d70 displayCtrl 109;
                 if (!isNull _rl && (lbSize _rl) > 0) then
                 {
+                    // selecting alone does not assign the role - OK stays
+                    // disabled; activating the row is what took the slot
                     _rl lbSetCurSel 0;
+                    _rl ctrlActivate true;
                     uiNamespace setVariable ["ace3debug_lobbyPhase", 1];
                     uiNamespace setVariable ["ace3debug_lobbyPhaseAt", diag_tickTime];
                     diag_log "[ace3debug] lobby: first role selected";
