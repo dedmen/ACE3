@@ -21,8 +21,6 @@ params ["_request", "_clientId"];
 // _request is { "a": "AppName", "c": "CommandName", ... }
 // AppName was already resolved, that's why we're here now
 
-private _command = _request get "c";
-
 // _clientId is the originating page: "local" for the in-game browser, the
 // websocket connection id for relayed requests (the dispatch layer resolves
 // the hub's __sourceClient tag before the app sees the request). The app
@@ -35,7 +33,7 @@ if (isNil QGVAR(browserRequestHandlers)) then {
         ["GetState", {
             params ["_request", "_clientId"];
             // The payload may carry the per-client options; store them before replying
-            private _pushMs = (_request getOrDefault ["pushMs", 250]) max 100 min 2000;
+            private _pushMs = (_request getOrDefault ["pushMs", PUSH_MS_DEFAULT]) max PUSH_MS_MIN min PUSH_MS_MAX;
             GVAR(pushMsByClient) set [_clientId, _pushMs];
 
             private _options = createHashMap;
@@ -51,7 +49,8 @@ if (isNil QGVAR(browserRequestHandlers)) then {
                 ["radios", _snapshot get "radios"],
                 ["tx", _snapshot get "tx"],
                 ["revision", _snapshot get "revision"],
-                ["pushMs", _pushMs]
+                ["pushMs", _pushMs],
+                ["keepaliveSec", TX_KEEPALIVE_TIMEOUT]
             ]
         }],
         ["SetChannel", {
@@ -67,7 +66,7 @@ if (isNil QGVAR(browserRequestHandlers)) then {
             [
                 _request getOrDefault ["radioId", ""],
                 _request getOrDefault ["channel", 1],
-                _request getOrDefault ["frequency", 0]
+                _request getOrDefault ["frequency", ""]
             ] call FUNC(setFrequency);
         }],
         ["SetVolume", {
@@ -121,17 +120,13 @@ if (isNil QGVAR(browserRequestHandlers)) then {
 #ifdef __A3_DEBUG__
         ,
         ["Radio.Debug.State", {
-            if (!(missionNamespace getVariable ["ace_tacphone_allowDebug", false])) exitWith {
-                createHashMapFromArray [["ok", false], ["error", "debug mode is disabled"]];
-            };
+            ACE_TACPHONE_REQUIRE_DEBUG;
 
             call FUNC(debugRadioState);
         }],
         ["Radio.Debug.Transmit", {
             params ["_request"];
-            if (!(missionNamespace getVariable ["ace_tacphone_allowDebug", false])) exitWith {
-                createHashMapFromArray [["ok", false], ["error", "debug mode is disabled"]];
-            };
+            ACE_TACPHONE_REQUIRE_DEBUG;
 
             private _active = _request getOrDefault ["active", true];
             private _token = _request getOrDefault ["token", "debug"];
@@ -152,9 +147,7 @@ if (isNil QGVAR(browserRequestHandlers)) then {
         }],
         ["Radio.Debug.Tangent", {
             params ["_request"];
-            if (!(missionNamespace getVariable ["ace_tacphone_allowDebug", false])) exitWith {
-                createHashMapFromArray [["ok", false], ["error", "debug mode is disabled"]];
-            };
+            ACE_TACPHONE_REQUIRE_DEBUG;
 
             // Fires the tangent handler directly, no TFAR transmission: the
             // in-game PTT mirror in both directions for the banner checks
@@ -173,10 +166,4 @@ if (isNil QGVAR(browserRequestHandlers)) then {
     GVAR(browserRequestHandlers) = compileFinal _handlers;
 };
 
-private _handler = (GVAR(browserRequestHandlers)) get _command;
-if (isNil "_handler") exitWith {
-    diag_log format ["[TacPhone] Unknown Radio command: %1", _command];
-    createHashMapFromArray [["ok", false], ["error", format ["unknown command: %1", _command]]];
-};
-
-[_request, _clientId] call _handler;
+[GVAR(browserRequestHandlers), _request, _clientId] call ace_tacphone_fnc_dispatchBrowserRequest;

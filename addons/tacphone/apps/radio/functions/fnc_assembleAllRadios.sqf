@@ -5,7 +5,8 @@
  * TFAR is a hard dependency (requiredAddons), so no capability detection.
  *
  * Arguments:
- * 0: Requested push floor in ms <NUMBER> (default: 250, clamped to 100..2000)
+ * 0: Requested push floor in ms <NUMBER>
+ *    (default: PUSH_MS_DEFAULT, clamped to PUSH_MS_MIN..PUSH_MS_MAX)
  *
  * Return Value:
  * Snapshot <HASHMAP>
@@ -16,9 +17,9 @@
  * Public: No
  */
 
-params [["_pushMs", 250]];
+params [["_pushMs", PUSH_MS_DEFAULT]];
 
-_pushMs = _pushMs max 100 min MAX_PUSH_MS;
+_pushMs = _pushMs max PUSH_MS_MIN min PUSH_MS_MAX;
 
 private _radios = [];
 

@@ -43,14 +43,15 @@ private _radio = [_radioId] call FUNC(getRadioById);
 
 if (!isNil "_radio") then {
     private _isLr = _radio isEqualType [];
-    // do*TransmitEnd expects the frequency as a string
-    private _frequency = str ([_radio, _channel] call TFAR_fnc_getChannelFrequency);
+    // The frequency goes to TFAR as the getter returned it (str() would wrap
+    // the stored string in literal quotes)
+    private _frequency = [_radio, _channel] call TFAR_fnc_getChannelFrequency;
     // Protocol 1..8 -> the base get*Channel returns, matching do*Transmit
     private _tfarChannel = _channel - 1;
 
     // Same self-event guard as on start: the programmatic end fires the
     // tangent release for the player's own unit a few frames later.
-    GVAR(ownTangent) = [_radioId, false, diag_tickTime + SELF_TANGENT_WINDOW];
+    GVAR(ownTangent) pushBack [_radioId, false, diag_tickTime + SELF_TANGENT_WINDOW];
 
     if (_isLr) then {
         [_radio, _tfarChannel, _frequency, _additional] call TFAR_fnc_doLRTransmitEnd;

@@ -69,4 +69,10 @@ if (_active) then {
     // watchdog's kit enumeration
     GVAR(displayNames) = createHashMap;
     GVAR(radioIdsCache) = [];
+
+    // The tangent handlers are gone with the interest, so a key release in
+    // this gap would be swallowed: reset the in-game key state instead of
+    // wedging every web transmit for the session
+    GVAR(inGameTx) = "";
+    GVAR(ownTangent) = [];
 };

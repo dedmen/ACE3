@@ -20,25 +20,9 @@
 
 params [["_radioId", ""], ["_isMain", true], ["_mode", 0]];
 
-private _radio = [_radioId] call FUNC(getRadioById);
-if (isNil "_radio") exitWith {
-    createHashMapFromArray [["ok", false], ["error", "radioGone"]];
-};
-
-private _isLr = _radio isEqualType [];
-private _func = [[TFAR_fnc_setAdditionalSwStereo, TFAR_fnc_setAdditionalLrStereo],
-    [TFAR_fnc_setSwStereo, TFAR_fnc_setLrStereo]] select _isMain select _isLr;
-
-[_radio, _mode] call _func;
-
-call FUNC(commitRevision);
-private _snapshot = [] call FUNC(assembleAllRadios);
-private _result = createHashMapFromArray [
-    ["ok", true],
-    ["radios", _snapshot get "radios"],
-    ["revision", _snapshot get "revision"]
-];
-
-call FUNC(pushRadioState);
-
-_result
+[
+    _radioId,
+    [[TFAR_fnc_setAdditionalSwStereo, TFAR_fnc_setAdditionalLrStereo],
+        [TFAR_fnc_setSwStereo, TFAR_fnc_setLrStereo]] select _isMain,
+    [_mode]
+] call FUNC(setRadioProperty);

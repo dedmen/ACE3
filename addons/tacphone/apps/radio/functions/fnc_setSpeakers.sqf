@@ -20,30 +20,24 @@
 
 params [["_radioId", ""], ["_enabled", false]];
 
-private _radio = [_radioId] call FUNC(getRadioById);
-if (isNil "_radio") exitWith {
-    createHashMapFromArray [["ok", false], ["error", "radioGone"]];
-};
-
-private _isLr = _radio isEqualType [];
-
-// The handle is called unwrapped (as fnc_assembleRadioState does): the SR
-// string is the single TFAR argument, the LR [object, qualifier] handle
-// splats into TFAR's two LR arguments. Wrapping it in [_radio] would hand
-// TFAR the whole array as the "radio object" and kill the script mid-reply.
-if ((_radio call ([TFAR_fnc_getSwSpeakers, TFAR_fnc_getLrSpeakers] select _isLr)) != _enabled) then {
-    _radio call ([TFAR_fnc_setSwSpeakers, TFAR_fnc_setLrSpeakers] select _isLr);
-    // A no-op write (state already equal) leaves the revision untouched
-    call FUNC(commitRevision);
-};
-
-private _snapshot = [] call FUNC(assembleAllRadios);
-private _result = createHashMapFromArray [
-    ["ok", true],
-    ["radios", _snapshot get "radios"],
-    ["revision", _snapshot get "revision"]
-];
-
-call FUNC(pushRadioState);
-
-_result
+// The TFAR setter is a toggle that takes no value, so the apply step reads
+// the current state first and toggles only when it differs; a no-op write
+// (state already equal) leaves the revision untouched. The handle is called
+// unwrapped (as fnc_assembleRadioState does): the SR string is the single
+// TFAR argument, the LR [object, qualifier] handle splats into TFAR's two LR
+// arguments. Wrapping it in [_radio] would hand TFAR the whole array as the
+// "radio object" and kill the script mid-reply.
+[
+    _radioId,
+    [TFAR_fnc_setSwSpeakers, TFAR_fnc_setLrSpeakers],
+    [],
+    {
+        params ["_radio", "_func"];
+        if ((_radio call ([TFAR_fnc_getSwSpeakers, TFAR_fnc_getLrSpeakers] select (_radio isEqualType []))) != _enabled) then {
+            _radio call _func;
+            true
+        } else {
+            false
+        };
+    }
+] call FUNC(setRadioProperty);

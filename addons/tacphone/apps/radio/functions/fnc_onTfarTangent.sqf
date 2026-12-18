@@ -31,28 +31,34 @@ private _radioId = [_radio] call FUNC(encodeRadioId);
 
 // A web transmit (start or end) fires this same event for the player's own
 // unit a few frames later. Mirroring it would race the web push and mark our
-// own key press as in-game, so the expected self-event parked by
-// FUNC(transmit)/FUNC(stopTransmit) is consumed here instead. The expiry
-// bounds a self-event that never arrives.
-private _own = GVAR(ownTangent);
+// own key press as in-game, so the expected self-events queued by
+// FUNC(transmit)/FUNC(stopTransmit) are consumed here instead, first match
+// wins. Expired parks are dropped so a self-event that never arrives cannot
+// pile up.
+GVAR(ownTangent) = GVAR(ownTangent) select {(_x select 2) >= diag_tickTime};
+private _parks = GVAR(ownTangent);
 
-// A real key press on this radio retires a parked self-release: the release
+// A real key press on this radio retires a queued self-release: the release
 // that follows the press is the player's own, and consuming it would wedge
 // GVAR(inGameTx) (set for the press below) with no release ever mirrored.
 // No exit: the press itself is real and falls through to the mirror.
-if (_start && {count _own == 3} && {(_own select 0) == _radioId}
-    && {(_own select 1) == false}) then {
-    GVAR(ownTangent) = [];
-    _own = [];
+if (_start) then {
+    private _retire = _parks findIf {(_x select 0) == _radioId && {!(_x select 1)}};
+    if (_retire != -1) then {
+        _parks deleteAt _retire;
+        GVAR(ownTangent) = _parks;
+    };
 };
 
-// The self-event a web transmit/stop parked, expected a few frames later:
-// consume it instead of mirroring (mirroring would race the web push).
-// Anything else - including a real key press with no parked event - is real
-// and falls through to the mirror below.
-if (count _own == 3 && {(_own select 0) == _radioId}
-    && {(_own select 1) == _start} && {diag_tickTime <= (_own select 2)}) exitWith {
-    GVAR(ownTangent) = [];
+// The self-event a web transmit/stop queued, expected a few frames later:
+// consume the first match instead of mirroring (mirroring would race the web
+// push). Anything else - including a real key press with no queued event - is
+// real and falls through to the mirror below.
+private _park = _parks findIf {(_x select 0) == _radioId
+    && {(_x select 1) == _start} && {diag_tickTime <= (_x select 2)}};
+if (_park != -1) exitWith {
+    _parks deleteAt _park;
+    GVAR(ownTangent) = _parks;
 };
 
 // TFAR base -> protocol: -1 (none) -> 0, 0..7 -> 1..8

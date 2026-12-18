@@ -27,13 +27,17 @@ GVAR(pushQueued) = false;
 // (TFAR_event_OnTangent), "" otherwise. Blocks web transmits while non-empty.
 GVAR(inGameTx) = "";
 
+// Unit carrying the GetInMan/GetOutMan handlers; guards the postInit install
+// against running twice (the handlers themselves survive respawn).
+GVAR(vehicleEhUnit) = objNull;
+
 // Self-tangent guard: a programmatic transmit (start or end) fires
 // TFAR_event_OnTangent for the player's own unit a few frames later.
-// FUNC(transmit)/FUNC(stopTransmit) park the expected self-event as
+// FUNC(transmit)/FUNC(stopTransmit) queue the expected self-events as
 // [radio id, start <BOOL>, expiry <NUMBER>]; FUNC(onTfarTangent) consumes
-// it when the matching event arrives within SELF_TANGENT_WINDOW, so a late
-// hitch cannot mark our own transmit as an in-game key press. A real key
-// press retires a parked self-release (see FUNC(onTfarTangent)).
+// the first match when the event arrives within SELF_TANGENT_WINDOW, so a
+// late hitch cannot mark our own transmit as an in-game key press. A real
+// key press retires a queued self-release (see FUNC(onTfarTangent)).
 GVAR(ownTangent) = [];
 
 // Display name cache per radio id, built by FUNC(assembleRadioState);

@@ -40,8 +40,11 @@ if (" " in _radioId) then {
         private _qualifier = _parts select 1;
 
         private _lrRadios = player call TFAR_fnc_LRRadiosList;
+        // Same malformed-entry guards as FUNC(getRadioIds)
         private _found = _lrRadios findIf {
-            (_x isEqualType []) && {netId (_x select 0) == _netId} && {(_x select 1) == _qualifier}
+            (_x isEqualType []) && {count _x >= 2} && {!isNull (_x select 0)}
+                && {(_x select 1) isEqualType ""} && {netId (_x select 0) == _netId}
+                && {(_x select 1) == _qualifier}
         };
 
         if (_found != -1) then {

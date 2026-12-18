@@ -19,6 +19,7 @@ PREP(processBrowserRequest);
 PREP(pushRadioState);
 PREP(setChannel);
 PREP(setFrequency);
+PREP(setRadioProperty);
 PREP(setSpeakers);
 PREP(setStereo);
 PREP(setVolume);

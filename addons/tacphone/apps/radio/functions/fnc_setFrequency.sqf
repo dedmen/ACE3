@@ -23,28 +23,15 @@
 
 params [["_radioId", ""], ["_channel", 1], ["_frequency", ""]];
 
-if (_channel < 1 || {_channel > 8}) exitWith {
+if (_channel < 1 || {_channel > RADIO_CHANNEL_COUNT}) exitWith {
     createHashMapFromArray [["ok", false], ["error", "badChannel"]];
-};
-
-private _radio = [_radioId] call FUNC(getRadioById);
-if (isNil "_radio") exitWith {
-    createHashMapFromArray [["ok", false], ["error", "radioGone"]];
 };
 
 // The frequency goes to TFAR as the web sent it: TFAR stores channel
 // frequencies as strings (a Number in the slot breaks the game dialog),
 // rounds to one decimal on store and knows its own bands.
-[_radio, _channel, _frequency] call TFAR_fnc_setChannelFrequency;
-
-call FUNC(commitRevision);
-private _snapshot = [] call FUNC(assembleAllRadios);
-private _result = createHashMapFromArray [
-    ["ok", true],
-    ["radios", _snapshot get "radios"],
-    ["revision", _snapshot get "revision"]
-];
-
-call FUNC(pushRadioState);
-
-_result
+[
+    _radioId,
+    [TFAR_fnc_setChannelFrequency, TFAR_fnc_setChannelFrequency],
+    [_channel, _frequency]
+] call FUNC(setRadioProperty);

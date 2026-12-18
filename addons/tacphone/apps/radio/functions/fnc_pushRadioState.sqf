@@ -4,7 +4,7 @@
  * Coalesced Radio.State push. No matter how many events fire within one frame
  * (or the pushMs window), exactly one snapshot is assembled and sent.
  * The per-client pushMs floor stored from GetState is honoured as the delay:
- * the slowest interested client sets it, clamped to MAX_PUSH_MS.
+ * the slowest interested client sets it, clamped to PUSH_MS_MAX.
  *
  * Arguments:
  * None
@@ -21,18 +21,18 @@
 if (GVAR(pushQueued)) exitWith {};
 GVAR(pushQueued) = true;
 
-// The slowest interested client sets the delay
+// The slowest interested client sets the delay; floors of clients that left
+// while others remain must not hold everyone back
 private _delayMs = 0;
 {
     _delayMs = _delayMs max (GVAR(pushMsByClient) getOrDefault [_x, 0]);
-} forEach keys GVAR(pushMsByClient);
-_delayMs = _delayMs min MAX_PUSH_MS;
+} forEach ([INTEREST_RADIOS] call EFUNC(tacphone,getInterestClients));
+_delayMs = _delayMs min PUSH_MS_MAX;
 
 private _push = {
     GVAR(pushQueued) = false;
 
-    // Cheap early-out before any data assembly: nobody is interested
-    if (([INTEREST_RADIOS] call EFUNC(tacphone,getInterestClients)) isEqualTo []) exitWith {};
+    ACE_TACPHONE_REQUIRE_INTEREST(INTEREST_RADIOS);
 
     // The revision was already committed by the state change that queued
     // this push (FUNC(commitRevision)); the push only broadcasts it.
@@ -44,6 +44,7 @@ private _push = {
         ["radios", _snapshot get "radios"],
         ["tx", _snapshot get "tx"],
         ["ready", _snapshot get "ready"],
+        ["keepaliveSec", TX_KEEPALIVE_TIMEOUT],
         ["revision", _snapshot get "revision"]
     ];
 

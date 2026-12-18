@@ -71,7 +71,7 @@ if (_active && {!isNil "_tx"} && {(_tx get "token") == _token}) exitWith {
     ]
 };
 
-if (_active && {_channel < 1 || {_channel > 8}}) exitWith {
+if (_active && {_channel < 1 || {_channel > RADIO_CHANNEL_COUNT}}) exitWith {
     createHashMapFromArray [["ok", false], ["error", "badChannel"]];
 };
 
@@ -82,18 +82,20 @@ if (_active) then {
         ["switched"] call FUNC(stopTransmit);
     };
 
-    // The frequency is read immediately before the call, never cached;
-    // do*Transmit expects it as a string
+    // The frequency is read immediately before the call, never cached; it goes
+    // to TFAR as the getter returned it (the slot holds a string, and str()
+    // would wrap it in literal quotes)
     private _isLr = _radio isEqualType [];
-    private _frequency = str ([_radio, _channel] call TFAR_fnc_getChannelFrequency);
+    private _frequency = [_radio, _channel] call TFAR_fnc_getChannelFrequency;
     // Protocol 1..8 -> the base get*Channel returns, matching do*Transmit
     private _tfarChannel = _channel - 1;
 
     // The programmatic transmit fires TFAR_event_OnTangent for the player's
-    // own unit a few frames later; park the expected self-event so the
+    // own unit a few frames later; queue the expected self-event so the
     // tangent handler consumes it instead of mirroring our own start as an
-    // in-game key press.
-    GVAR(ownTangent) = [_radioId, true, diag_tickTime + SELF_TANGENT_WINDOW];
+    // in-game key press. A queue, not one slot: a switch force-stops the old
+    // tx first and its self-release is still in flight when this is queued.
+    GVAR(ownTangent) pushBack [_radioId, true, diag_tickTime + SELF_TANGENT_WINDOW];
 
     if (_isLr) then {
         [_radio, _tfarChannel, _frequency, _additional] call TFAR_fnc_doLRTransmit;
@@ -101,13 +103,16 @@ if (_active) then {
         [_radio, _tfarChannel, _frequency, _additional] call TFAR_fnc_doSRTransmit;
     };
 
+    // The local page's transmissions are "web"; a remote client's are "remote"
+    private _source = if (_clientId == "local") then { "web" } else { "remote" };
+
     GVAR(tx) = createHashMapFromArray [
         ["radio", _radioId],
         ["channel", _channel],
         ["additional", _additional],
         ["token", _token],
         ["client", _clientId],
-        ["source", "web"],
+        ["source", _source],
         ["since", diag_tickTime],
         ["seen", diag_tickTime]
     ];
@@ -125,22 +130,21 @@ if (_active) then {
         ["channel", _channel],
         ["additional", _additional],
         ["active", true],
-        ["source", "web"],
+        ["source", _source],
         ["token", _token]
     ]] call EFUNC(tacphone,sendCommandToPhone);
 
-    // Tell the in-game page when a remote client keys the radio (_options was
-    // read at the top of the function)
+    // Remote start: the frame reaches every page, which filters the toast on
+    // its own notifyRemoteTransmit; the token lets the originating page skip it
     if (_clientId != "local") then {
-        if (_options getOrDefault ["notifyRemoteTransmit", true]) then {
-            [createHashMapFromArray [
-                ["a", "ACE_TacPhone_Radio"],
-                ["c", "Radio.ExternalTransmit"],
-                ["radioId", _radioId],
-                ["channel", _channel],
-                ["clientId", _clientId]
-            ]] call EFUNC(tacphone,sendCommandToPhone);
-        };
+        [createHashMapFromArray [
+            ["a", "ACE_TacPhone_Radio"],
+            ["c", "Radio.ExternalTransmit"],
+            ["radioId", _radioId],
+            ["channel", _channel],
+            ["clientId", _clientId],
+            ["token", _token]
+        ]] call EFUNC(tacphone,sendCommandToPhone);
     };
 
     createHashMapFromArray [

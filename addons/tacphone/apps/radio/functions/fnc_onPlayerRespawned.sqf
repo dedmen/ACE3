@@ -1,11 +1,14 @@
 #include "..\script_component.hpp"
 /*
  * Author: Dedmen
- * Player EntityRespawned handler: the kit may have changed, end any active
- * transmission and push the new state.
+ * Player EntityRespawned mission handler: ends any active transmission and
+ * pushes the new state. It does NOT re-arm the vehicle-change handlers: the
+ * engine transfers GetInMan/GetOutMan to the respawned unit when they were
+ * assigned where the unit was local, so a second install would fire every
+ * vehicle change twice.
  *
  * Arguments:
- * 0: Unit <OBJECT> (unused)
+ * 0: Unit <OBJECT> (the respawned unit; only `player` is handled)
  *
  * Return Value:
  * None
@@ -19,11 +22,6 @@
 params ["_unit"];
 
 if (_unit != player) exitWith {};
-
-// A respawn replaces the unit object, so the vehicle handlers installed in
-// XEH_postInit are gone with the old unit; install them on the new player.
-player addEventHandler ["GetInMan", FUNC(onVehicleChanged)];
-player addEventHandler ["GetOutMan", FUNC(onVehicleChanged)];
 
 ["respawn"] call FUNC(stopTransmit);
 call FUNC(commitRevision);

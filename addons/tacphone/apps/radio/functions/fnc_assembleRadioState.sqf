@@ -35,7 +35,7 @@ private _getters = [
 _getters params ["_getChannel", "_getAlt", "_getStereo", "_getAltStereo", "_getVolume", "_getSpeakers"];
 
 private _frequencies = [];
-for "_i" from 1 to 8 do {
+for "_i" from 1 to RADIO_CHANNEL_COUNT do {
     _frequencies pushBack ([_radio, _i] call TFAR_fnc_getChannelFrequency);
 };
 
@@ -79,6 +79,7 @@ createHashMapFromArray [
     ["mainChannel", _mainChannel],
     ["altChannel", _altChannel],
     ["frequencies", _frequencies],
+    ["channels", RADIO_CHANNEL_COUNT],
     ["volume", _radio call _getVolume],
     ["mainStereo", _radio call _getStereo],
     ["altStereo", _radio call _getAltStereo],
